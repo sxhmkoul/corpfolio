@@ -18,6 +18,7 @@ import {
   type ShareLink,
   type Status,
 } from "@/lib/profile/schema";
+import { capturableUrl, capturer, githubRepo } from "@/lib/capture";
 import { media } from "@/lib/media";
 import { MAX_IMAGE_BYTES, unusedMedia, validateImage } from "@/lib/media/validate";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -101,6 +102,84 @@ export async function uploadImage(form: FormData): Promise<ActionResult<{ key: s
   const check = validateImage(bytes);
   if (!check.ok) return fail(check.error);
   return ok({ key: await media.put(user.id, bytes, check.type) });
+}
+
+/** What capturing a project's link found, for the editor to merge into the project before it saves. */
+export type ProjectCapture =
+  | { kind: "repo"; title: string; repo: { description: string; languages: string[] }; capturedAt: string }
+  | { kind: "site"; title: string; summary: string; shotKey: string | null; capturedAt: string };
+
+/** Stores a captured screenshot, if it is a valid image, and returns its key. */
+async function storeShot(ownerId: string, bytes: Uint8Array | null): Promise<string | null> {
+  if (!bytes) return null;
+  const check = validateImage(bytes);
+  return check.ok ? media.put(ownerId, bytes, check.type) : null;
+}
+
+/**
+ * Captures a project's link when it's added and when the owner taps Refresh: a GitHub repository's
+ * description and languages, or a live site's screenshot and title. Corpfolio never fetches the
+ * link itself (KTD8). A failed capture leaves the project as it was, still usable.
+ */
+export async function captureProject(link: string): Promise<ActionResult<ProjectCapture>> {
+  const { user } = await ownProfile();
+  const url = capturableUrl(link);
+  if (!url) return fail("Use a public web address that starts with http:// or https://.");
+  const capturedAt = new Date().toISOString();
+
+  const repo = githubRepo(url);
+  if (repo) {
+    const r = await capturer().repo(repo.owner, repo.name);
+    if (!r.ok) {
+      return fail(
+        r.reason === "missing"
+          ? "That repository is missing or private. Add it as a write-up instead and describe what you built."
+          : "Couldn't reach GitHub just now. Your project is kept; try Refresh in a minute.",
+      );
+    }
+    return ok({
+      kind: "repo",
+      title: r.value.name,
+      repo: { description: r.value.description, languages: r.value.languages },
+      capturedAt,
+    });
+  }
+
+  const r = await capturer().page(url, { screenshot: true });
+  if (!r.ok) {
+    return fail(
+      r.reason === "missing"
+        ? "That address didn't open a page. Check it, or upload your own image of the work."
+        : "Couldn't take a screenshot just now. Your project is kept; try Refresh, or upload your own image.",
+    );
+  }
+  const shotKey = await storeShot(user.id, r.value.screenshot);
+  return ok({ kind: "site", title: r.value.title, summary: r.value.description, shotKey, capturedAt });
+}
+
+/** What capturing a writing or talk link found. */
+export type WritingCapture = {
+  title: string;
+  description: string;
+  source: string;
+  imageKey: string | null;
+  capturedAt: string;
+};
+
+/** Captures a writing or talk link's title, source and preview image when it's added or refreshed. */
+export async function captureWriting(link: string): Promise<ActionResult<WritingCapture>> {
+  const { user } = await ownProfile();
+  const url = capturableUrl(link);
+  if (!url) return fail("Use a public web address that starts with http:// or https://.");
+  const r = await capturer().page(url, { screenshot: true });
+  if (!r.ok) return fail("Couldn't read that page just now. The link is kept; try Refresh in a minute.");
+  return ok({
+    title: r.value.title,
+    description: r.value.description,
+    source: r.value.publisher,
+    imageKey: await storeShot(user.id, r.value.screenshot),
+    capturedAt: new Date().toISOString(),
+  });
 }
 
 /** Card screen: stock colour, typeface and layout of the business card. */

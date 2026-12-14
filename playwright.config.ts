@@ -33,6 +33,8 @@ export default defineConfig({
     env: {
       CORPFOLIO_LOCAL_MODE: "1",
       CORPFOLIO_DATA_DIR: dataDir,
+      // Captures and PDF import return fixed results: browser tests need no network or keys.
+      CORPFOLIO_FAKE_SERVICES: "1",
       NEXT_PUBLIC_SITE_URL: `http://localhost:${port}`,
       NEXT_PUBLIC_SUPABASE_URL: "",
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "",
