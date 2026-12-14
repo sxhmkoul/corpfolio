@@ -1,0 +1,65 @@
+import { BusinessCard } from "@/components/business-card";
+import { prettyUrl, safeUrl } from "@/lib/profile/format";
+import type { SectionProps } from "../types";
+import { link, prose, SiteButton } from "../ui";
+
+/** card: the owner's business card, which turns over, beside the ways to reach them. simple: just the ways. */
+export function Contact({ ctx, layout }: SectionProps) {
+  const b = ctx.profile.data.basics;
+  const ways = (
+    <div className="flex flex-col gap-6">
+      <p className={prose}>
+        {b.email ? "The quickest way to reach me is email." : "Save my contact details to your phone."}
+      </p>
+      <ul className="flex flex-col gap-2 text-[1.05rem]">
+        {b.email && (
+          <li>
+            <a className={link} href={`mailto:${b.email}`}>
+              {b.email}
+            </a>
+          </li>
+        )}
+        {b.phone && (
+          <li>
+            <a className={link} href={`tel:${b.phone.replace(/\s/g, "")}`}>
+              {b.phone}
+            </a>
+          </li>
+        )}
+        {b.links.map((l) => {
+          const href = safeUrl(l.url);
+          return href ? (
+            <li key={l.id}>
+              <a className={link} href={href} rel="noopener noreferrer me">
+                {l.label ? `${l.label}: ${prettyUrl(l.url)}` : prettyUrl(l.url)}
+              </a>
+            </li>
+          ) : null;
+        })}
+      </ul>
+      <div className="flex flex-wrap gap-3">
+        {b.email && (
+          <SiteButton href={`mailto:${b.email}`} primary>
+            Email {b.name.split(" ")[0] || "me"}
+          </SiteButton>
+        )}
+        <SiteButton href={ctx.links.vcf}>Save contact</SiteButton>
+      </div>
+    </div>
+  );
+  if (layout === "simple") return ways;
+  return (
+    <div className="grid items-center gap-10 md:grid-cols-[minmax(0,26rem)_1fr] md:gap-16">
+      <BusinessCard
+        name={b.name || ctx.username}
+        headline={b.headline}
+        host={ctx.card.host}
+        qrSvg={ctx.card.qrSvg}
+        details={ctx.card.details}
+        look={ctx.profile.data.card}
+        className="[&>p]:text-(--site-muted)"
+      />
+      {ways}
+    </div>
+  );
+}

@@ -1,6 +1,8 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { ProfileTemplate } from "@/components/templates";
+import { siteCard } from "@/components/site/card";
+import { Site } from "@/components/site/site";
+import { siteUrl } from "@/lib/config";
 import { requireUser } from "@/lib/auth";
 import { VIEW_KEYS, type ViewKey } from "@/lib/profile/schema";
 import { visibleProfile } from "@/lib/profile/views";
@@ -26,13 +28,15 @@ async function Preview({ searchParams }: PageProps<"/preview">) {
   const requested = (await searchParams).view as ViewKey | undefined;
   const view = requested && VIEW_KEYS.includes(requested) ? requested : p.defaultView;
 
+  const profile = visibleProfile(p.data, view);
   return (
-    <ProfileTemplate
-      template={p.template}
-      profile={visibleProfile(p.data, view)}
+    <Site
+      theme={p.template}
+      profile={profile}
       username={p.username}
       updatedAt={p.updatedAt}
       links={{ pdf: `/app/resume.pdf?view=${view}`, vcf: `/app/contact.vcf` }}
+      card={await siteCard(profile.data, p.username, `${siteUrl()}/${p.username}`)}
     />
   );
 }

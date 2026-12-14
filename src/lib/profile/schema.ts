@@ -97,9 +97,9 @@ export const TEMPLATE_KEYS = ["minimal", "studio", "ledger"] as const;
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
 
 export const TEMPLATE_INFO: Record<TemplateKey, { name: string; blurb: string }> = {
-  minimal: { name: "Minimal", blurb: "Text first. Reads like a well-set letter." },
-  studio: { name: "Studio", blurb: "Big type and images, for visual work." },
-  ledger: { name: "Ledger", blurb: "Dense and factual, for corporate roles." },
+  minimal: { name: "Minimal", blurb: "Serif on warm paper. Reads like a well-set letter." },
+  studio: { name: "Studio", blurb: "Big type on a deep green field. For visual work." },
+  ledger: { name: "Ledger", blurb: "Dense and factual, in a condensed face. For corporate roles." },
 };
 
 export const STATUS_OPTIONS = {

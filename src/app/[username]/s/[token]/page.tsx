@@ -10,7 +10,8 @@ import { CARD_IMAGE_SIZE, cardFront, cardVersion } from "@/lib/og/card-image";
 import { Suspense } from "react";
 import Link from "next/link";
 import { StatusPage } from "@/components/status-page";
-import { ProfileTemplate } from "@/components/templates";
+import { siteCard } from "@/components/site/card";
+import { Site } from "@/components/site/site";
 import { buttonVariants } from "@/components/ui/button";
 import { resolveShareLink } from "@/lib/profile/public";
 import { visibleProfile } from "@/lib/profile/views";
@@ -83,10 +84,12 @@ async function SharedProfile({ params }: PageProps<"/[username]/s/[token]">) {
     await store.recordOpen(link.id);
   }
 
+  const visible = visibleProfile(profile.data, link.view, { showConfidential: link.showConfidential });
   return (
-    <ProfileTemplate
-      template={profile.template}
-      profile={visibleProfile(profile.data, link.view, { showConfidential: link.showConfidential })}
+    <Site
+      theme={profile.template}
+      profile={visible}
+      card={await siteCard(visible.data, profile.username, `${siteUrl()}/${profile.username}/s/${link.token}`)}
       username={profile.username}
       updatedAt={profile.updatedAt}
       links={{

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ProfileTemplate } from "@/components/templates";
+import { siteCard } from "@/components/site/card";
+import { Site } from "@/components/site/site";
 import { siteUrl } from "@/lib/config";
 import { CARD_IMAGE_SIZE, cardFront, cardVersion } from "@/lib/og/card-image";
 import { getPublishedProfile } from "@/lib/profile/public";
@@ -45,13 +46,15 @@ async function PublicProfile({ params, searchParams }: PageProps<"/[username]">)
   const requested = (await searchParams).view;
   const view: ViewKey = VIEW_KEYS.includes(requested as ViewKey) ? (requested as ViewKey) : p.defaultView;
 
+  const profile = visibleProfile(p.data, view);
   return (
-    <ProfileTemplate
-      template={p.template}
-      profile={visibleProfile(p.data, view)}
+    <Site
+      theme={p.template}
+      profile={profile}
       username={p.username}
       updatedAt={p.updatedAt}
       links={{ pdf: `/${p.username}/resume.pdf?view=${view}`, vcf: `/${p.username}/contact.vcf` }}
+      card={await siteCard(profile.data, p.username, `${siteUrl()}/${p.username}`)}
     />
   );
 }

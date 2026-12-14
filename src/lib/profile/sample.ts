@@ -91,6 +91,18 @@ export const sampleProfile: ProfileData = profileDataSchema.parse({
       tags: ["Freelance", "SME", "Voice"],
       confidential: false,
     },
+    {
+      id: "p3",
+      kind: "repo",
+      title: "Ledger voice parser",
+      role: "Author and maintainer",
+      link: "https://github.com/example/ledger-voice",
+      repo: {
+        description: "Turns spoken Hindi and English amounts into ledger entries, offline, in under 200 ms.",
+        languages: ["TypeScript", "Kotlin"],
+      },
+      tags: ["Open source"],
+    },
   ],
   services: [
     {
@@ -127,7 +139,9 @@ export const sampleProfile: ProfileData = profileDataSchema.parse({
       end: "2017",
     },
   ],
-  certifications: [],
+  certifications: [
+    { id: "c1", name: "Certified Usability Analyst", issuer: "Human Factors International", year: "2019" },
+  ],
   writing: [
     {
       id: "w1",
@@ -144,7 +158,8 @@ export const sampleProfile: ProfileData = profileDataSchema.parse({
       source: "Design Week India",
     },
   ],
-  // The demo shows every section, so each layout and theme can be seen with real content.
+  // The demo shows every section in the recruiter view, so each layout and theme can be seen with real content.
+  views: { recruiter: { hidden: [] } },
   site: {
     sections: [
       "projects",

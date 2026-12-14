@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ProfileTemplate } from "@/components/templates";
+import { siteCard } from "@/components/site/card";
+import { Site } from "@/components/site/site";
+import { siteUrl } from "@/lib/config";
 import { sampleProfile } from "@/lib/profile/sample";
 import { TEMPLATE_INFO, TEMPLATE_KEYS, type TemplateKey } from "@/lib/profile/schema";
 import { visibleProfile } from "@/lib/profile/views";
@@ -14,6 +16,8 @@ export const metadata = { title: "Example profile · Corpfolio" };
 export default async function DemoPage({ params }: PageProps<"/demo/[template]">) {
   const { template } = await params;
   if (!TEMPLATE_KEYS.includes(template as TemplateKey)) notFound();
+  // The example shows every section, including private work, so each layout has content.
+  const profile = visibleProfile(sampleProfile, "recruiter", { showConfidential: true });
 
   return (
     <>
@@ -21,8 +25,8 @@ export default async function DemoPage({ params }: PageProps<"/demo/[template]">
         <Link href="/" className="font-bold">
           Corpfolio
         </Link>
-        <span className="text-slate">Example profile in</span>
-        <nav aria-label="Templates" className="flex gap-1">
+        <span className="text-slate">Example site in</span>
+        <nav aria-label="Themes" className="flex gap-1">
           {TEMPLATE_KEYS.map((t) => (
             <Link
               key={t}
@@ -38,12 +42,13 @@ export default async function DemoPage({ params }: PageProps<"/demo/[template]">
           Make yours
         </Link>
       </div>
-      <ProfileTemplate
-        template={template as TemplateKey}
-        profile={visibleProfile(sampleProfile, "recruiter")}
+      <Site
+        theme={template as TemplateKey}
+        profile={profile}
         username="ananya"
         updatedAt="2026-12-01T00:00:00.000Z"
         links={{ pdf: "/demo/resume.pdf", vcf: "/demo/contact.vcf" }}
+        card={await siteCard(profile.data, "ananya", `${siteUrl()}/demo/${template}`)}
       />
     </>
   );
