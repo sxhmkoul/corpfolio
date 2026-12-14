@@ -58,4 +58,9 @@ export interface Store {
   restoreShareLink(userId: string, linkId: string): Promise<void>;
   getShareLinkByToken(token: string): Promise<ShareLink | null>;
   recordOpen(linkId: string): Promise<void>;
+
+  /** Logs a PDF import attempt. Logged before the paid API call, so failed attempts count too. */
+  recordImport(userId: string): Promise<void>;
+  /** How many imports this account started since the given time. The log outlives the account. */
+  countImportsSince(userId: string, since: Date): Promise<number>;
 }

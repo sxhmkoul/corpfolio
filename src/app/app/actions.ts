@@ -19,6 +19,7 @@ import {
   type Status,
 } from "@/lib/profile/schema";
 import { capturableUrl, capturer, githubRepo } from "@/lib/capture";
+import { MAX_PDF_BYTES, extractProfile, importAvailable, importRefusal, mergeImport } from "@/lib/import";
 import { media } from "@/lib/media";
 import { MAX_IMAGE_BYTES, unusedMedia, validateImage } from "@/lib/media/validate";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -180,6 +181,39 @@ export async function captureWriting(link: string): Promise<ActionResult<Writing
     imageKey: await storeShot(user.id, r.value.screenshot),
     capturedAt: new Date().toISOString(),
   });
+}
+
+/**
+ * Reads a résumé or LinkedIn PDF with Claude and fills the owner's empty fields from it. Nothing the
+ * owner typed is overwritten, publishing is unchanged, and the PDF is never stored or logged.
+ * Checks run before the paid call: availability, size, file signature, then the daily limit.
+ */
+export async function importResume(form: FormData): Promise<ActionResult<{ filled: string[] }>> {
+  // filled names the parts that were empty and now hold imported details, e.g. ["name", "experience"].
+  const { user, profile } = await ownProfile();
+  const file = form.get("file");
+  const size = file instanceof File ? file.size : 0;
+  // Only a file within the size limit is read into memory.
+  const bytes = size > 0 && size <= MAX_PDF_BYTES ? new Uint8Array(await (file as File).arrayBuffer()) : null;
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const usedToday = bytes ? await store.countImportsSince(user.id, dayAgo) : 0;
+  const refusal = importRefusal({ available: importAvailable(), size, bytes, usedToday });
+  if (refusal) return fail(refusal);
+  await store.recordImport(user.id);
+
+  const result = await extractProfile(bytes!);
+  if (!result.ok) {
+    return fail(
+      result.reason === "unreadable"
+        ? "Couldn't read this file. Try a text-based PDF, such as LinkedIn's Save to PDF, or fill in your details by hand."
+        : "Import failed on our side. Try again in a minute.",
+    );
+  }
+  const { data, filled } = mergeImport(profile.data, result.extraction, () => crypto.randomUUID());
+  if (filled.length === 0) return ok({ filled: [] });
+  await store.updateProfile(user.id, { data });
+  updateTag(profileTag(profile.username));
+  return ok({ filled });
 }
 
 /** Card screen: stock colour, typeface and layout of the business card. */

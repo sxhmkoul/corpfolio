@@ -14,6 +14,8 @@ type Db = {
   usernameHistory: { username: string; userId: string; changedAt: string }[];
   shareLinks: ShareLink[];
   opens: { linkId: string; openedAt: string }[];
+  /** PDF import attempts, for the daily limit. Kept after the account is deleted. */
+  imports: { userId: string; at: string }[];
 };
 
 // CORPFOLIO_DATA_DIR lets tests use a throwaway folder.
@@ -25,10 +27,11 @@ async function read(): Promise<Db> {
     const db = JSON.parse(await fs.readFile(file, "utf8")) as Db;
     db.profiles = db.profiles.map((p) => ({ ...p, data: profileDataSchema.parse(p.data) }));
     db.usernameHistory ??= [];
+    db.imports ??= [];
     return db;
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") {
-      return { profiles: [], usernameHistory: [], shareLinks: [], opens: [] };
+      return { profiles: [], usernameHistory: [], shareLinks: [], opens: [], imports: [] };
     }
     throw err;
   }
@@ -181,5 +184,19 @@ export const localStore: Store = {
     return mutate((db) => {
       db.opens.push({ linkId, openedAt: new Date().toISOString() });
     });
+  },
+
+  recordImport(userId) {
+    return mutate((db) => {
+      // Only the last day matters for the limit; older entries are dropped as new ones arrive.
+      const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+      db.imports = db.imports.filter((i) => Date.parse(i.at) > dayAgo);
+      db.imports.push({ userId, at: new Date().toISOString() });
+    });
+  },
+
+  async countImportsSince(userId, since) {
+    const db = await read();
+    return db.imports.filter((i) => i.userId === userId && Date.parse(i.at) >= since.getTime()).length;
   },
 };

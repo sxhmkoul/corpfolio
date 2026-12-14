@@ -215,4 +215,18 @@ export const supabaseStore: Store = {
   async recordOpen(linkId) {
     check(await db().from("link_opens").insert({ share_link_id: linkId }));
   },
+
+  async recordImport(userId) {
+    check(await db().from("pdf_imports").insert({ user_id: userId }));
+  },
+
+  async countImportsSince(userId, since) {
+    const { count, error } = await db()
+      .from("pdf_imports")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .gte("created_at", since.toISOString());
+    if (error) throw new Error(error.message);
+    return count ?? 0;
+  },
 };
