@@ -41,7 +41,10 @@ export function mediaFolder(ownerId: string): string {
 
 export function newMediaKey(ownerId: string, ext: ImageExt): string {
   const bytes = crypto.getRandomValues(new Uint8Array(12));
-  const id = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const id = btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
   return `${mediaFolder(ownerId)}/${id}.${ext}`;
 }
 
