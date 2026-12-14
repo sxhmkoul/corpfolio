@@ -5,7 +5,9 @@ import type { TemplateProps } from "./types";
 
 /** Minimal: text first, set like a good letter. Serif, one column, generous leading. */
 export function MinimalTemplate({ profile, updatedAt, links, recipientNote }: TemplateProps) {
-  const { data, sections } = profile;
+  const { data } = profile;
+  // Contact and writing arrive with the section-based site; these designs have no place for them.
+  const sections = profile.sections.filter((k) => k !== "contact" && k !== "writing");
   const b = data.basics;
   const facts = [b.location, workSetup(b)].filter(Boolean).join(", ");
 

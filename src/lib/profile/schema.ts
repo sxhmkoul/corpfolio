@@ -8,7 +8,26 @@ import { z } from "zod";
 const id = z.string().min(1);
 const text = (max: number) => z.string().trim().max(max).default("");
 
+/**
+ * The site's content sections, in their default order. Header, hero and footer are not sections:
+ * every site has them. A new site shows projects, experience and contact; the rest are added by the owner.
+ */
 export const SECTION_KEYS = [
+  "projects",
+  "experience",
+  "highlights",
+  "services",
+  "testimonials",
+  "skills",
+  "writing",
+  "education",
+  "certifications",
+  "contact",
+] as const;
+export type SectionKey = (typeof SECTION_KEYS)[number];
+
+/** The sections that existed before the site model; stored view lists only ever name these. */
+const LEGACY_SECTION_KEYS = [
   "highlights",
   "experience",
   "projects",
@@ -18,17 +37,52 @@ export const SECTION_KEYS = [
   "education",
   "certifications",
 ] as const;
-export type SectionKey = (typeof SECTION_KEYS)[number];
+
+const SHOWN_BY_DEFAULT: SectionKey[] = ["projects", "experience", "contact"];
 
 export const SECTION_LABELS: Record<SectionKey, string> = {
-  highlights: "Highlights",
-  experience: "Experience",
   projects: "Projects and case studies",
-  services: "Services",
+  experience: "Experience",
+  highlights: "Highlights",
+  services: "Services and rates",
   testimonials: "Testimonials",
-  skills: "Skills",
+  skills: "Skills and tools",
+  writing: "Writing and talks",
   education: "Education",
   certifications: "Certifications",
+  contact: "Contact",
+};
+
+/** Each section's layouts; the first is the default. Every layout works under every theme. */
+export const SECTION_LAYOUTS = {
+  projects: ["grid", "showcase", "stack"],
+  experience: ["timeline", "compact"],
+  highlights: ["stats", "inline"],
+  services: ["cards", "list"],
+  testimonials: ["quotes", "grid"],
+  skills: ["tags", "columns"],
+  writing: ["cards", "list"],
+  education: ["list", "compact"],
+  certifications: ["list", "compact"],
+  contact: ["card", "simple"],
+} as const satisfies Record<SectionKey, readonly [string, ...string[]]>;
+export type SectionLayout<K extends SectionKey = SectionKey> = (typeof SECTION_LAYOUTS)[K][number];
+
+export const LAYOUT_LABELS: Record<string, string> = {
+  grid: "Grid",
+  showcase: "Showcase",
+  stack: "Case studies",
+  timeline: "Timeline",
+  compact: "Compact",
+  stats: "Big numbers",
+  inline: "Inline",
+  cards: "Cards",
+  list: "List",
+  quotes: "Large quotes",
+  tags: "Tags",
+  columns: "Columns",
+  card: "Business card",
+  simple: "Simple",
 };
 
 export const VIEW_KEYS = ["recruiter", "client"] as const;
@@ -88,18 +142,61 @@ export const experienceSchema = z.object({
   bullets: z.array(text(300)).max(12).default([]),
 });
 
-export const projectSchema = z.object({
+/** A stored image in the media store, by its key. */
+const mediaKey = text(200);
+
+export const PROJECT_KINDS = ["site", "repo", "writeup"] as const;
+export type ProjectKind = (typeof PROJECT_KINDS)[number];
+export const PROJECT_KIND_LABELS: Record<ProjectKind, string> = {
+  site: "Live site",
+  repo: "GitHub repository",
+  writeup: "Private work write-up",
+};
+
+const GITHUB_REPO = /^https?:\/\/(www\.)?github\.com\/[^/\s]+\/[^/\s]+\/?$/i;
+
+const projectObject = z.object({
   id,
+  kind: z.enum(PROJECT_KINDS).default("writeup"),
   title: text(100),
   problem: text(600),
   role: text(200),
   work: text(1200),
   outcome: text(300),
   link: text(500),
+  /** An image address pasted before Corpfolio stored images. Kept so no owner loses an image. */
   imageUrl: text(500),
+  /** An image the owner uploaded; wins over everything else. */
+  imageKey: mediaKey,
+  /** The automatic screenshot of a live site. */
+  shotKey: mediaKey,
+  /** Extra images for a write-up. */
+  images: z.array(mediaKey).max(4).default([]),
+  repo: z.object({ description: text(400), languages: z.array(text(40)).max(3).default([]) }).prefault({}),
+  /** When the screenshot or repository details were last fetched, as an ISO date. */
+  capturedAt: text(40),
   tags: z.array(text(30)).max(10).default([]),
   /** Only shown on private share links that allow confidential work. */
   confidential: z.boolean().default(false),
+});
+
+/** Older projects have no kind: a GitHub repository link makes a repo, any other link a site, no link a write-up. */
+export const projectSchema = z.preprocess((raw) => {
+  if (!raw || typeof raw !== "object" || "kind" in raw) return raw;
+  const link = typeof (raw as { link?: unknown }).link === "string" ? (raw as { link: string }).link.trim() : "";
+  const kind: ProjectKind = GITHUB_REPO.test(link) ? "repo" : link ? "site" : "writeup";
+  return { ...raw, kind };
+}, projectObject);
+
+export const writingSchema = z.object({
+  id,
+  url: text(500),
+  title: text(160),
+  description: text(300),
+  /** Where it was published, e.g. "Medium" or "JSConf India". */
+  source: text(80),
+  imageKey: mediaKey,
+  capturedAt: text(40),
 });
 
 export const serviceSchema = z.object({
@@ -133,7 +230,79 @@ export const certificationSchema = z.object({
   year: text(10),
 });
 
-const viewSections = z.array(z.enum(SECTION_KEYS));
+/**
+ * A view hides some sections of the one site; it never reorders them.
+ * Records saved before the site model stored each view as the list of sections it showed.
+ */
+const viewSchema = z.preprocess(
+  (raw) => {
+    if (!Array.isArray(raw)) return raw;
+    const legacy = z.array(z.enum(LEGACY_SECTION_KEYS)).safeParse(raw);
+    if (!legacy.success) return { hidden: raw }; // fails validation below, as before
+    return { hidden: LEGACY_SECTION_KEYS.filter((k) => !legacy.data.includes(k)) };
+  },
+  z.object({ hidden: z.array(z.enum(SECTION_KEYS)).default([]) }),
+);
+
+export const siteSectionSchema = z.object({
+  key: z.enum(SECTION_KEYS),
+  hidden: z.boolean().default(false),
+  layout: z.string().default(""),
+});
+export type SiteSection = { key: SectionKey; hidden: boolean; layout: SectionLayout };
+
+/** Puts every section in the list exactly once, in the given order, with a layout that exists. */
+function completeSections(input: z.infer<typeof siteSectionSchema>[]): SiteSection[] {
+  const seen = new Set<SectionKey>();
+  const out: SiteSection[] = [];
+  for (const s of input) {
+    if (seen.has(s.key)) continue;
+    seen.add(s.key);
+    const layouts: readonly string[] = SECTION_LAYOUTS[s.key];
+    out.push({
+      key: s.key,
+      hidden: s.hidden,
+      layout: (layouts.includes(s.layout) ? s.layout : layouts[0]) as SectionLayout,
+    });
+  }
+  for (const key of SECTION_KEYS) {
+    if (!seen.has(key)) out.push({ key, hidden: !SHOWN_BY_DEFAULT.includes(key), layout: SECTION_LAYOUTS[key][0] });
+  }
+  return out;
+}
+
+const siteSchema = z
+  .object({ sections: z.array(z.unknown()).default([]) })
+  .transform(({ sections }) => ({
+    sections: completeSections(
+      sections.flatMap((s) => {
+        const r = siteSectionSchema.safeParse(s);
+        return r.success ? [r.data] : []; // an unknown section key is dropped, not fatal
+      }),
+    ),
+  }))
+  .prefault({});
+
+/**
+ * A record saved before the site model has no `site`. Build one from what it had: the old recruiter
+ * order first, then the client view's extra sections, so the page keeps its shape. Contact is new and on;
+ * highlights is on only for owners who wrote some.
+ */
+function legacySite(raw: Record<string, unknown>) {
+  const views = (raw.views ?? {}) as { recruiter?: unknown; client?: unknown };
+  const listed = (v: unknown) =>
+    Array.isArray(v) ? v.filter((k): k is SectionKey => (SECTION_KEYS as readonly string[]).includes(k)) : [];
+  const hasViews = Array.isArray(views.recruiter) || Array.isArray(views.client);
+  if (!hasViews) return undefined; // a brand-new profile gets the default site
+  const order = [...new Set([...listed(views.recruiter), ...listed(views.client)])];
+  const hasHighlights = Array.isArray(raw.highlights) && raw.highlights.length > 0;
+  const sections = [...order, ...SECTION_KEYS.filter((k) => !order.includes(k))].map((key) => ({
+    key,
+    hidden: key === "highlights" ? !hasHighlights : key === "contact" ? false : !order.includes(key),
+    layout: SECTION_LAYOUTS[key][0],
+  }));
+  return { sections };
+}
 
 /** Business card styling. Presets only, so every choice still prints a readable card with a scannable QR. */
 export const CARD_STOCK_KEYS = ["white", "stone", "black", "navy", "forest", "oxblood", "custom"] as const;
@@ -170,7 +339,7 @@ export const cardStyleSchema = z
   .prefault({});
 export type CardStyle = z.infer<typeof cardStyleSchema>;
 
-export const profileDataSchema = z.object({
+const profileDataObject = z.object({
   basics: z
     .object({
       name: text(80),
@@ -195,21 +364,23 @@ export const profileDataSchema = z.object({
   skills: z.array(text(40)).max(40).default([]),
   education: z.array(educationSchema).max(8).default([]),
   certifications: z.array(certificationSchema).max(12).default([]),
+  writing: z.array(writingSchema).max(12).default([]),
   card: cardStyleSchema,
+  site: siteSchema,
   views: z
     .object({
-      recruiter: viewSections.default([
-        "highlights",
-        "experience",
-        "projects",
-        "skills",
-        "education",
-        "certifications",
-      ]),
-      client: viewSections.default(["highlights", "services", "projects", "testimonials", "skills"]),
+      recruiter: viewSchema.default({ hidden: ["services", "testimonials"] }),
+      client: viewSchema.default({ hidden: ["experience", "education", "certifications"] }),
     })
     .prefault({}),
 });
+
+/** Every stored profile goes through this, so records from before the site model load unchanged. */
+export const profileDataSchema = z.preprocess((raw) => {
+  if (!raw || typeof raw !== "object" || "site" in raw) return raw;
+  const site = legacySite(raw as Record<string, unknown>);
+  return site ? { ...raw, site } : raw;
+}, profileDataObject);
 
 export type ProfileData = z.infer<typeof profileDataSchema>;
 export type Experience = z.infer<typeof experienceSchema>;
@@ -219,6 +390,7 @@ export type Testimonial = z.infer<typeof testimonialSchema>;
 export type Highlight = z.infer<typeof highlightSchema>;
 export type Education = z.infer<typeof educationSchema>;
 export type Certification = z.infer<typeof certificationSchema>;
+export type Writing = z.infer<typeof writingSchema>;
 
 export function emptyProfileData(): ProfileData {
   return profileDataSchema.parse({});

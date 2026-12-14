@@ -128,4 +128,35 @@ export const sampleProfile: ProfileData = profileDataSchema.parse({
     },
   ],
   certifications: [],
+  writing: [
+    {
+      id: "w1",
+      url: "https://example.com/designing-for-bad-networks",
+      title: "Designing payments for bad networks",
+      description: "What a year of failed UPI payments taught us about pending states and plain-language errors.",
+      source: "Medium",
+    },
+    {
+      id: "w2",
+      url: "https://example.com/talks/voice-ledgers",
+      title: "Voice-first ledgers for small shops",
+      description: "A talk on testing voice entry with nine kirana store owners.",
+      source: "Design Week India",
+    },
+  ],
+  // The demo shows every section, so each layout and theme can be seen with real content.
+  site: {
+    sections: [
+      "projects",
+      "experience",
+      "highlights",
+      "services",
+      "testimonials",
+      "skills",
+      "writing",
+      "education",
+      "certifications",
+      "contact",
+    ].map((key) => ({ key, hidden: false })),
+  },
 });

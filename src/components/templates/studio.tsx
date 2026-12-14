@@ -9,7 +9,9 @@ import { ProjectImage } from "./project-image";
  * with images, a deep green field. The work is the hero.
  */
 export function StudioTemplate({ profile, updatedAt, links, recipientNote }: TemplateProps) {
-  const { data, sections } = profile;
+  const { data } = profile;
+  // Contact and writing arrive with the section-based site; these designs have no place for them.
+  const sections = profile.sections.filter((k) => k !== "contact" && k !== "writing");
   const b = data.basics;
 
   return (

@@ -29,7 +29,10 @@ export function visibleProfile(
 
   const filtered: ProfileData = { ...data, basics, experience, projects };
 
-  const sections = data.views[view].filter((key) => hasContent(filtered, key));
+  const viewHides = new Set(data.views[view].hidden);
+  const sections = data.site.sections
+    .filter((s) => !s.hidden && !viewHides.has(s.key) && hasContent(filtered, s.key))
+    .map((s) => s.key);
 
   return { data: filtered, sections, view, showConfidential };
 }
@@ -38,6 +41,8 @@ export function hasContent(data: ProfileData, key: SectionKey): boolean {
   switch (key) {
     case "skills":
       return data.skills.length > 0;
+    case "contact":
+      return Boolean(data.basics.name || data.basics.email);
     default:
       return data[key].length > 0;
   }

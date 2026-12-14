@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { profileDataSchema } from "./schema";
+import { profileDataSchema, SECTION_KEYS, SECTION_LAYOUTS, type ProfileData, type SectionKey } from "./schema";
 import { dateRange, displayCompany, hasContent, visibleProfile } from "./views";
 
 const data = profileDataSchema.parse({
@@ -16,6 +16,20 @@ const data = profileDataSchema.parse({
   services: [],
   skills: ["Figma"],
 });
+
+/** The same data with exactly these sections shown, in this order. */
+function withSite(d: ProfileData, shown: SectionKey[]): ProfileData {
+  const rest = SECTION_KEYS.filter((k) => !shown.includes(k));
+  return profileDataSchema.parse({
+    ...d,
+    site: {
+      sections: [
+        ...shown.map((key) => ({ key, hidden: false, layout: SECTION_LAYOUTS[key][0] })),
+        ...rest.map((key) => ({ key, hidden: true, layout: SECTION_LAYOUTS[key][0] })),
+      ],
+    },
+  });
+}
 
 describe("visibleProfile", () => {
   it("hides confidential companies and projects by default", () => {
@@ -43,14 +57,38 @@ describe("visibleProfile", () => {
     expect(data.basics.phone).toBe("+91 98765 43210");
   });
 
-  it("lists only the view's sections that have content, in the view's order", () => {
-    expect(visibleProfile(data, "recruiter").sections).toEqual(["experience", "projects", "skills"]);
-    expect(visibleProfile(data, "client").sections).toEqual(["projects", "skills"]);
+  it("lists the site's visible sections that have content, in site order, minus the view's hidden ones", () => {
+    const withSkills = withSite(data, ["projects", "experience", "skills", "contact"]);
+    expect(visibleProfile(withSkills, "recruiter").sections).toEqual(["projects", "experience", "skills", "contact"]);
+    expect(visibleProfile(withSkills, "client").sections).toEqual(["projects", "skills", "contact"]);
+  });
+
+  it("keeps the owner's order in every view, hiding only what that view hides", () => {
+    const d = profileDataSchema.parse({
+      ...withSite(data, ["services", "projects", "experience", "contact"]),
+      services: [{ id: "s1", name: "Audits" }],
+    });
+    expect(visibleProfile(d, "recruiter").sections).toEqual(["projects", "experience", "contact"]);
+    expect(visibleProfile(d, "client").sections).toEqual(["services", "projects", "contact"]);
+  });
+
+  it("leaves out sections the owner hid", () => {
+    const d = withSite(data, ["projects", "contact"]);
+    expect(visibleProfile(d, "recruiter").sections).toEqual(["projects", "contact"]);
   });
 
   it("drops the projects section when every project is confidential", () => {
     const onlySecret = profileDataSchema.parse({ ...data, projects: [data.projects[1]] });
     expect(visibleProfile(onlySecret, "recruiter").sections).not.toContain("projects");
+  });
+
+  it("shows a confidential write-up only on links that allow confidential work", () => {
+    const d = profileDataSchema.parse({
+      ...data,
+      projects: [{ id: "w1", kind: "writeup", title: "Bank migration", confidential: true }],
+    });
+    expect(visibleProfile(d, "recruiter").sections).not.toContain("projects");
+    expect(visibleProfile(d, "recruiter", { showConfidential: true }).sections).toContain("projects");
   });
 
   it("returns no sections for an empty profile, so templates can show an empty state", () => {
@@ -62,6 +100,11 @@ describe("helpers", () => {
   it("hasContent checks arrays", () => {
     expect(hasContent(data, "skills")).toBe(true);
     expect(hasContent(data, "services")).toBe(false);
+  });
+
+  it("hasContent treats contact as filled once there is a name or email", () => {
+    expect(hasContent(data, "contact")).toBe(true);
+    expect(hasContent(profileDataSchema.parse({}), "contact")).toBe(false);
   });
 
   it("displayCompany follows the confidential flag", () => {

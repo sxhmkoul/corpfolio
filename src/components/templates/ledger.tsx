@@ -8,7 +8,9 @@ import type { TemplateProps } from "./types";
  * A fixed fact column on the left, a tight record on the right, tabular figures.
  */
 export function LedgerTemplate({ profile, updatedAt, links, recipientNote }: TemplateProps) {
-  const { data, sections } = profile;
+  const { data } = profile;
+  // Contact and writing arrive with the section-based site; these designs have no place for them.
+  const sections = profile.sections.filter((k) => k !== "contact" && k !== "writing");
   const b = data.basics;
   const facts: [string, string][] = [
     ["Status", statusLabel(b)],

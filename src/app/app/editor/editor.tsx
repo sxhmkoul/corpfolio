@@ -7,6 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { setupSteps } from "@/lib/profile/progress";
 import {
+  projectSchema,
   REMOTE_OPTIONS,
   SECTION_KEYS,
   SECTION_LABELS,
@@ -16,7 +17,7 @@ import {
   type ProfileData,
   type ViewKey,
 } from "@/lib/profile/schema";
-import { hasContent } from "@/lib/profile/views";
+import { visibleProfile } from "@/lib/profile/views";
 import { updateSettings } from "../actions";
 import { LinesField, ListEditor, Select, TagsField, TextArea, TextField, Toggle, newId } from "./fields";
 import { SetupChecklist } from "./setup-checklist";
@@ -41,7 +42,7 @@ export function Editor({
   const { state: save, savedAt, retryNow } = useAutosave(data, updatedAt);
   const steps = setupSteps(data, published);
   const showChecklist = !steps.every((st) => st.done);
-  const emptyViews = VIEW_KEYS.filter((v) => !data.views[v].some((k) => hasContent(data, k)));
+  const emptyViews = VIEW_KEYS.filter((v) => visibleProfile(data, v).sections.length === 0);
 
   const publish = async () => {
     const res = await updateSettings({ published: true });
@@ -315,18 +316,7 @@ export function Editor({
               onChange={(v) => set("projects", v)}
               max={12}
               addLabel="Add a project"
-              makeItem={() => ({
-                id: newId(),
-                title: "",
-                problem: "",
-                role: "",
-                work: "",
-                outcome: "",
-                link: "",
-                imageUrl: "",
-                tags: [],
-                confidential: false,
-              })}
+              makeItem={() => projectSchema.parse({ id: newId(), kind: "site" })}
               itemTitle={(p) => p.title || "New project"}
               render={(p, update) => (
                 <>
@@ -558,7 +548,7 @@ export function Editor({
                     <tr key={key}>
                       <td className="py-2.5 pr-4">{SECTION_LABELS[key]}</td>
                       {VIEW_KEYS.map((v) => {
-                        const on = data.views[v].includes(key);
+                        const on = !data.views[v].hidden.includes(key);
                         return (
                           <td key={v} className="px-2 py-2.5 text-center">
                             <input
@@ -569,9 +559,11 @@ export function Editor({
                               onChange={() =>
                                 set("views", {
                                   ...data.views,
-                                  [v]: on
-                                    ? data.views[v].filter((k) => k !== key)
-                                    : SECTION_KEYS.filter((k) => k === key || data.views[v].includes(k)),
+                                  [v]: {
+                                    hidden: on
+                                      ? [...data.views[v].hidden, key]
+                                      : data.views[v].hidden.filter((k) => k !== key),
+                                  },
                                 })
                               }
                             />
