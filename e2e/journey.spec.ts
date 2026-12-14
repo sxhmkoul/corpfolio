@@ -6,6 +6,13 @@ import { expect, test } from "@playwright/test";
  * opened, turn it off and back on. Runs on desktop only (see
  * playwright.config.ts): local mode has one built-in account.
  */
+/** The og:image address in a page's HTML. */
+function previewImage(html: string) {
+  const m = /<meta property="og:image" content="([^"]+)"/.exec(html);
+  expect(m, "page has an og:image").not.toBeNull();
+  return m![1]!.replace(/&amp;/g, "&");
+}
+
 test.describe.configure({ mode: "serial" });
 
 const username = "ananya-e2e";
@@ -52,7 +59,9 @@ test("a new owner sets up, publishes and shares their page", async ({ page, brow
   const pub = await request.get(`/${username}`);
   expect(pub.status()).toBe(200);
   expect(await pub.text()).toContain("Ananya Rao");
-  const og = await request.get(`/${username}/opengraph-image`);
+  const ogUrl = previewImage(await pub.text());
+  expect(new URL(ogUrl).pathname).toBe(`/${username}/card.png`);
+  const og = await request.get(ogUrl);
   expect(og.status()).toBe(200);
   expect(og.headers()["content-type"]).toBe("image/png");
   const vcf = await request.get(`/${username}/contact.vcf`);
@@ -81,6 +90,10 @@ test("a new owner sets up, publishes and shares their page", async ({ page, brow
   const readerPage = await reader.newPage();
   await readerPage.goto(privateUrl);
   await expect(readerPage.getByText("Ananya Rao").first()).toBeVisible();
+  // Its preview is the same card, from its own address.
+  const privateOg = previewImage(await readerPage.content());
+  expect(new URL(privateOg).pathname).toBe(`${new URL(privateUrl).pathname}/card.png`);
+  expect((await request.get(privateOg)).headers()["content-type"]).toBe("image/png");
   await expect(readerPage.getByText(/can see that this link was opened, but not who you are/)).toBeVisible();
   await readerPage.reload();
 
@@ -93,6 +106,7 @@ test("a new owner sets up, publishes and shares their page", async ({ page, brow
   await expect(page.getByText("Turned off the link for Priya at Acme")).toBeVisible();
   await readerPage.reload();
   await expect(readerPage.getByRole("heading", { name: "This link has been turned off" })).toBeVisible();
+  expect((await request.get(privateOg)).status()).toBe(404);
 
   // And back on.
   await page.getByRole("button", { name: "Turn back on" }).click();
@@ -120,6 +134,18 @@ test("a new owner sets up, publishes and shares their page", async ({ page, brow
   });
   await page.goto("/app/card");
   await expect(page.getByRole("button", { name: "Navy" })).toHaveAttribute("aria-pressed", "true");
+
+  // The new card style gave the preview image a new address.
+  const restyled = previewImage(await (await request.get(`/${username}`)).text());
+  expect(restyled).not.toBe(ogUrl);
+
+  // With the public page off, the address serves no preview.
+  await page.goto("/app/settings");
+  await page.getByRole("switch", { name: /can see my page/ }).click();
+  await expect(page.getByText("Your public page is off")).toBeVisible();
+  expect((await request.get(restyled)).status()).toBe(404);
+  await page.getByRole("switch", { name: /can see my page/ }).click();
+  await expect(page.getByText("Your page is live")).toBeVisible();
 });
 
 test("changing the link keeps the old one forwarding", async ({ page, request }) => {

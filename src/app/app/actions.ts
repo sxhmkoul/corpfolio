@@ -109,6 +109,8 @@ export async function saveCardStyle(input: unknown): Promise<ActionResult> {
   const parsed = cardStyleSchema.safeParse(input);
   if (!parsed.success) return fail("That card style isn't valid.");
   await store.updateProfile(user.id, { data: { ...profile.data, card: parsed.data } });
+  // The card is the public link preview, so its address and image change with it.
+  updateTag(profileTag(profile.username));
   return ok(undefined);
 }
 

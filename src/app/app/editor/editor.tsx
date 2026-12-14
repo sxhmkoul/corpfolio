@@ -162,7 +162,7 @@ export function Editor({
               label="Show my phone number"
               checked={b.showPhone}
               onChange={(showPhone) => setBasics({ showPhone })}
-              hint="Off by default. When off, your number stays out of your page, PDF and contact card."
+              hint="Off by default. When on, your number appears on your page, PDF, contact card and business card. Shown in link previews too. Copies in chats can't be removed later."
             />
             <ListEditor
               items={b.links}

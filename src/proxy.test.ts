@@ -43,6 +43,8 @@ describe("former addresses", () => {
     expect(link.headers.get("location")).toBe("https://corpfolio.test/ananya-rao/s/abcdefghijkl?x=1");
     const pdf = await run("/ananya/resume.pdf");
     expect(pdf.headers.get("location")).toBe("https://corpfolio.test/ananya-rao/resume.pdf");
+    const card = await run("/ananya/s/abcdefghijkl/card.png?v=1");
+    expect(card.headers.get("location")).toBe("https://corpfolio.test/ananya-rao/s/abcdefghijkl/card.png?v=1");
     const vcf = await run("/ananya-r/contact.vcf");
     expect(vcf.headers.get("location")).toBe("https://corpfolio.test/ananya-rao/contact.vcf");
   });

@@ -5,7 +5,8 @@ import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { isBot } from "@/lib/bots";
 import { REPEAT_OPEN_HEADER } from "@/lib/open-tracking";
-import { isSupabaseConfigured } from "@/lib/config";
+import { isSupabaseConfigured, siteUrl } from "@/lib/config";
+import { CARD_IMAGE_SIZE, cardFront, cardVersion } from "@/lib/og/card-image";
 import { Suspense } from "react";
 import Link from "next/link";
 import { StatusPage } from "@/components/status-page";
@@ -15,11 +16,29 @@ import { resolveShareLink } from "@/lib/profile/public";
 import { visibleProfile } from "@/lib/profile/views";
 import { store } from "@/lib/store";
 
-export const metadata: Metadata = {
-  title: "Shared profile · Corpfolio",
-  // Private links should never show up in search results.
-  robots: { index: false, follow: false },
-};
+// Private links should never show up in search results.
+const robots = { index: false, follow: false };
+
+export async function generateMetadata({ params }: PageProps<"/[username]/s/[token]">): Promise<Metadata> {
+  const { username, token } = await params;
+  const result = await resolveShareLink(username, token);
+  // A turned-off or expired link shows no card when it is pasted.
+  if (result.status !== "ok") return { title: "Shared profile · Corpfolio", robots };
+  const p = result.profile;
+  const front = cardFront(p.data, { username: p.username, qrUrl: `${siteUrl()}/${p.username}/s/${token}` });
+  const title = p.data.basics.headline ? `${front.name}: ${p.data.basics.headline}` : front.name;
+  const image = {
+    url: `/${p.username}/s/${token}/card.png?v=${cardVersion(front)}`,
+    ...CARD_IMAGE_SIZE,
+    alt: `Business card of ${front.name}`,
+  };
+  return {
+    title,
+    robots,
+    openGraph: { title, type: "profile", images: [image] },
+    twitter: { card: "summary_large_image", title, images: [image] },
+  };
+}
 
 export default function SharedProfilePage(props: PageProps<"/[username]/s/[token]">) {
   return (

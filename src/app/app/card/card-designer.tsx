@@ -31,19 +31,34 @@ export function CardDesigner({ initial, ...card }: Props) {
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [, startTransition] = useTransition();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** A change waiting for its save to fire. */
+  const pending = useRef<CardStyle | null>(null);
+
+  /** Counts saves, so only the newest one may say "Saved": an older one finishing late must not. */
+  const latest = useRef(0);
 
   const save = (next: CardStyle, delay = 0) => {
     setLook(next);
+    setStatus("saving");
+    pending.current = next;
+    const n = ++latest.current;
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
-      setStatus("saving");
+      pending.current = null;
       startTransition(async () => {
         const res = await saveCardStyle(next);
-        setStatus(res.ok ? "saved" : "error");
+        if (n === latest.current) setStatus(res.ok ? "saved" : "error");
       });
     }, delay);
   };
-  useEffect(() => () => clearTimeout(timer.current), []);
+  // Leaving the screen (or the screen refreshing after a save) must not drop a change that hasn't been sent yet.
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      if (pending.current) void saveCardStyle(pending.current);
+    },
+    [],
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -60,6 +75,11 @@ export function CardDesigner({ initial, ...card }: Props) {
             {status === "error" && <span className="text-danger">Couldn&apos;t save. Try again.</span>}
           </p>
         </div>
+        <p className="text-small text-slate">
+          This card is also the picture people see when your link is shared in WhatsApp, LinkedIn or Slack. Your phone
+          number is on it only if you chose to show it on your profile: shown in link previews too. Copies in chats
+          can&apos;t be removed later.
+        </p>
 
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-small font-semibold">Card stock</legend>

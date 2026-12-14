@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ProfileTemplate } from "@/components/templates";
+import { siteUrl } from "@/lib/config";
+import { CARD_IMAGE_SIZE, cardFront, cardVersion } from "@/lib/og/card-image";
 import { getPublishedProfile } from "@/lib/profile/public";
 import { VIEW_KEYS, type ViewKey } from "@/lib/profile/schema";
 import { visibleProfile } from "@/lib/profile/views";
@@ -12,11 +14,18 @@ export async function generateMetadata({ params }: PageProps<"/[username]">): Pr
   if (!p) return { title: "Profile not found" };
   const b = p.data.basics;
   const title = b.headline ? `${b.name}: ${b.headline}` : b.name || username;
+  // The preview image is the owner's card. Its address changes whenever the card does.
+  const front = cardFront(p.data, { username: p.username, qrUrl: `${siteUrl()}/${p.username}` });
+  const image = {
+    url: `/${p.username}/card.png?v=${cardVersion(front)}`,
+    ...CARD_IMAGE_SIZE,
+    alt: `Business card of ${front.name}`,
+  };
   return {
     title,
     description: b.summary.slice(0, 200) || undefined,
-    openGraph: { title, description: b.summary.slice(0, 200) || undefined, type: "profile" },
-    twitter: { card: "summary_large_image", title },
+    openGraph: { title, description: b.summary.slice(0, 200) || undefined, type: "profile", images: [image] },
+    twitter: { card: "summary_large_image", title, images: [image] },
   };
 }
 

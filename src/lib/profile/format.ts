@@ -16,6 +16,11 @@ export function prettyUrl(raw: string) {
   return raw.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 }
 
+/** The card's contact lines, in print order: email, phone only if shown, city, then links. */
+export function cardDetails(b: ProfileData["basics"]): string[] {
+  return [b.email, b.showPhone ? b.phone : "", b.location, ...b.links.map((l) => prettyUrl(l.url))].filter(Boolean);
+}
+
 export function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-GB", {
     day: "numeric",

@@ -12,8 +12,7 @@ const TOKEN = /^[A-Za-z0-9_-]{8,64}$/;
 const APP_ROUTES = new Set(["app", "login", "auth", "preview", "demo", "not-found", "dev", "media"]);
 
 /** Files under a profile address. They forward from a former address like the page does. */
-const PROFILE_FILE =
-  /^\/([^/]+)\/(?:resume\.pdf|contact\.vcf|opengraph-image[^/]*|s\/[^/]+\/(?:resume\.pdf|opengraph-image[^/]*))$/;
+const PROFILE_FILE = /^\/([^/]+)\/(?:resume\.pdf|contact\.vcf|card\.png|s\/[^/]+\/(?:resume\.pdf|card\.png))$/;
 
 /** Files served from the site root. Any other dotted name is not a profile and gets a 404. */
 const ROOT_FILES = /^(favicon\.ico|robots\.txt|sitemap\.xml|manifest\.webmanifest|(apple-)?icon[\w.-]*)$/;
@@ -130,7 +129,7 @@ export const config = {
     "/:username/s/:token",
     "/:username/resume.pdf",
     "/:username/contact.vcf",
-    "/:username/(opengraph-image.*)",
+    "/:username/card.png",
     "/:username/s/:token/:file",
   ],
 };

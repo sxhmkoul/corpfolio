@@ -4,7 +4,7 @@ import { QR_COLORS } from "@/lib/qr";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { displayHost, siteUrl } from "@/lib/config";
-import { prettyUrl } from "@/lib/profile/format";
+import { cardDetails } from "@/lib/profile/format";
 import { store } from "@/lib/store";
 import { DownloadIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
@@ -60,9 +60,7 @@ async function Card() {
         headline={b.headline}
         host={`${displayHost()}/${p.username}`}
         qrSvg={qrSvg}
-        details={[b.email, b.showPhone ? b.phone : "", b.location, ...b.links.map((l) => prettyUrl(l.url))].filter(
-          Boolean,
-        )}
+        details={cardDetails(b)}
       />
 
       <div className="flex flex-col gap-4">
