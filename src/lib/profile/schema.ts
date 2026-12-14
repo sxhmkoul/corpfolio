@@ -459,6 +459,7 @@ export const RESERVED_USERNAMES = new Set([
   "s",
   "not-found",
   "dev",
+  "media",
 ]);
 
 export const usernameSchema = z

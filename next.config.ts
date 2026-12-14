@@ -24,6 +24,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    // Image uploads are up to 5 MB; the default 1 MB limit would refuse most photos.
+    serverActions: { bodySizeLimit: "6mb" },
+  },
   // react-pdf uses Node-only modules; load it at runtime instead of bundling it.
   serverExternalPackages: ["@react-pdf/renderer"],
   turbopack: {

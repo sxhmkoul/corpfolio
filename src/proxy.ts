@@ -9,7 +9,7 @@ const USERNAME = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/;
 const TOKEN = /^[A-Za-z0-9_-]{8,64}$/;
 
 /** Top-level routes that are not usernames. Kept in step with RESERVED_USERNAMES. */
-const APP_ROUTES = new Set(["app", "login", "auth", "preview", "demo", "not-found", "dev"]);
+const APP_ROUTES = new Set(["app", "login", "auth", "preview", "demo", "not-found", "dev", "media"]);
 
 /** Files served from the site root. Any other dotted name is not a profile and gets a 404. */
 const ROOT_FILES = /^(favicon\.ico|robots\.txt|sitemap\.xml|manifest\.webmanifest|(apple-)?icon[\w.-]*)$/;

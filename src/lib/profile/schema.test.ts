@@ -22,9 +22,12 @@ describe("usernameSchema", () => {
     expect(usernameSchema.safeParse(u).success).toBe(false);
   });
 
-  it.each(["app", "login", "auth", "demo", "not-found", "dev", "preview", "s"])("reserves the route name %s", (u) => {
-    expect(usernameSchema.safeParse(u).success).toBe(false);
-  });
+  it.each(["app", "login", "auth", "demo", "not-found", "dev", "preview", "s", "media"])(
+    "reserves the route name %s",
+    (u) => {
+      expect(usernameSchema.safeParse(u).success).toBe(false);
+    },
+  );
 });
 
 describe("profileDataSchema", () => {

@@ -1,5 +1,10 @@
 import { getCurrentUser } from "@/lib/auth";
+import { siteUrl } from "@/lib/config";
+import { media } from "@/lib/media";
+import { mediaKeysIn } from "@/lib/media/validate";
 import { store } from "@/lib/store";
+
+const absolute = (url: string) => (url.startsWith("/") ? `${siteUrl()}${url}` : url);
 
 /** Everything we hold for your profile, as JSON. Always available, always free. */
 export async function GET() {
@@ -18,6 +23,8 @@ export async function GET() {
       defaultView: profile.defaultView,
       published: profile.published,
       profile: profile.data,
+      // Every stored image the profile uses, by the key the profile refers to, with where to download it.
+      images: mediaKeysIn(profile.data).map((key) => ({ key, url: absolute(media.url(key)) })),
       shareLinks: shareLinks.map((l) => ({
         label: l.label,
         view: l.view,

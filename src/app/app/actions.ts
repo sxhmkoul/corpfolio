@@ -18,6 +18,8 @@ import {
   type ShareLink,
   type Status,
 } from "@/lib/profile/schema";
+import { media } from "@/lib/media";
+import { MAX_IMAGE_BYTES, unusedMedia, validateImage } from "@/lib/media/validate";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { store } from "@/lib/store";
 
@@ -78,7 +80,21 @@ export async function saveProfile(input: unknown): Promise<ActionResult<{ update
   // earlier can't put back an old look when it saves.
   const saved = await store.updateProfile(user.id, { data: { ...parsed.data, card: profile.data.card } });
   updateTag(profileTag(profile.username));
+  // Images of removed projects and writing, and replaced images, are deleted once the save is stored.
+  await media.remove(unusedMedia(profile.data, saved.data, user.id)).catch(() => undefined);
   return ok({ updatedAt: saved.updatedAt });
+}
+
+/** Stores a project or writing image the owner chose and returns its key. The profile save that names it follows. */
+export async function uploadImage(form: FormData): Promise<ActionResult<{ key: string }>> {
+  const { user } = await ownProfile();
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return fail("Choose an image to upload.");
+  if (file.size > MAX_IMAGE_BYTES) return fail("Images can be up to 5 MB.");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const check = validateImage(bytes);
+  if (!check.ok) return fail(check.error);
+  return ok({ key: await media.put(user.id, bytes, check.type) });
 }
 
 /** Card screen: stock colour, typeface and layout of the business card. */
@@ -165,6 +181,7 @@ export async function deleteAccount(_prev: ActionResult | null, form: FormData):
     return fail(`Type ${profile.username} to confirm.`);
   }
   await store.deleteAccountData(user.id);
+  await media.removeOwner(user.id);
   updateTag(profileTag(profile.username));
 
   if (isSupabaseConfigured()) {
