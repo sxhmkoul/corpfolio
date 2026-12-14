@@ -304,6 +304,9 @@ function legacySite(raw: Record<string, unknown>) {
   return { sections };
 }
 
+export const SETUP_STEPS = ["import", "work", "done"] as const;
+export type SetupStepName = (typeof SETUP_STEPS)[number];
+
 /** Business card styling. Presets only, so every choice still prints a readable card with a scannable QR. */
 export const CARD_STOCK_KEYS = ["white", "stone", "black", "navy", "forest", "oxblood", "custom"] as const;
 export type CardStock = (typeof CARD_STOCK_KEYS)[number];
@@ -367,6 +370,11 @@ const profileDataObject = z.object({
   writing: z.array(writingSchema).max(12).default([]),
   card: cardStyleSchema,
   site: siteSchema,
+  /**
+   * Where a new owner is in setup: import a PDF, then add work, then the editor. Profiles made
+   * before setup existed, and every finished one, are "done".
+   */
+  setupStep: z.enum(SETUP_STEPS).default("done"),
   views: z
     .object({
       recruiter: viewSchema.default({ hidden: ["services", "testimonials"] }),

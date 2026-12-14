@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { STATUS_OPTIONS, type Status } from "@/lib/profile/schema";
 import { checkUsername, claimUsername } from "./actions";
+import { SetupSteps } from "./setup/steps";
 
 type Availability =
   { kind: "idle" } | { kind: "checking" } | { kind: "free" } | { kind: "taken" | "invalid"; message: string };
@@ -53,7 +54,8 @@ export function Onboarding({ host }: { host: string }) {
 
   return (
     <main className="mx-auto max-w-xl px-5 py-12 sm:py-16">
-      <h1 className="text-display font-extrabold">Choose your link</h1>
+      <SetupSteps current={1} />
+      <h1 className="mt-6 text-display font-extrabold">Choose your link</h1>
       <p className="mt-3 text-lead text-slate">
         This is the address you&apos;ll send to recruiters and clients. You can change it later, and you can always
         export everything.

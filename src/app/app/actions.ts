@@ -14,6 +14,7 @@ import {
   cardStyleSchema,
   emptyProfileData,
   profileDataSchema,
+  projectSchema,
   usernameSchema,
   type ShareLink,
   type Status,
@@ -68,13 +69,14 @@ export async function claimUsername(_prev: ActionResult | null, form: FormData):
     .slice(0, 140);
   data.basics.status = status;
   data.basics.email = user.email;
+  data.setupStep = "import";
   try {
     await store.createProfile(user.id, username, data);
   } catch (err) {
     if (err instanceof UsernameTakenError) return fail(`${username} is taken. Try another.`);
     throw err;
   }
-  redirect("/app/profile");
+  redirect("/app/setup");
 }
 
 export async function saveProfile(input: unknown): Promise<ActionResult<{ updatedAt: string }>> {
@@ -124,6 +126,10 @@ async function storeShot(ownerId: string, bytes: Uint8Array | null): Promise<str
  */
 export async function captureProject(link: string): Promise<ActionResult<ProjectCapture>> {
   const { user } = await ownProfile();
+  return captureLink(user.id, link);
+}
+
+async function captureLink(ownerId: string, link: string): Promise<ActionResult<ProjectCapture>> {
   const url = capturableUrl(link);
   if (!url) return fail("Use a public web address that starts with http:// or https://.");
   const capturedAt = new Date().toISOString();
@@ -154,7 +160,7 @@ export async function captureProject(link: string): Promise<ActionResult<Project
         : "Couldn't take a screenshot just now. Your project is kept; try Refresh, or upload your own image.",
     );
   }
-  const shotKey = await storeShot(user.id, r.value.screenshot);
+  const shotKey = await storeShot(ownerId, r.value.screenshot);
   return ok({ kind: "site", title: r.value.title, summary: r.value.description, shotKey, capturedAt });
 }
 
@@ -214,6 +220,78 @@ export async function importResume(form: FormData): Promise<ActionResult<{ fille
   await store.updateProfile(user.id, { data });
   updateTag(profileTag(profile.username));
   return ok({ filled });
+}
+
+/** Setup: leaves the PDF step, after an import or a skip, for the work step. */
+export async function finishImportStep(): Promise<void> {
+  const { user, profile } = await ownProfile();
+  if (profile.data.setupStep === "import") {
+    await store.updateProfile(user.id, { data: { ...profile.data, setupStep: "work" } });
+  }
+  redirect("/app/setup");
+}
+
+const setupWorkSchema = z
+  .array(
+    z.object({
+      kind: z.enum(["site", "repo", "writeup"]),
+      link: z.string().trim().max(500).default(""),
+      title: z.string().trim().max(100).default(""),
+      role: z.string().trim().max(200).default(""),
+      problem: z.string().trim().max(600).default(""),
+      work: z.string().trim().max(1200).default(""),
+      outcome: z.string().trim().max(600).default(""),
+    }),
+  )
+  .max(3);
+export type SetupWork = z.input<typeof setupWorkSchema>[number];
+
+/**
+ * Setup's work step: turns up to three pieces of work into projects, capturing each link in
+ * parallel, puts them before any imported projects, and opens the editor. An empty list skips the
+ * step (AE7). A link that can't be captured still becomes a project, with the reason returned.
+ */
+export async function saveSetupWork(input: SetupWork[]): Promise<ActionResult<{ notes: string[] }>> {
+  const { user, profile } = await ownProfile();
+  const parsed = setupWorkSchema.safeParse(input);
+  if (!parsed.success) return fail("Up to three pieces of work, each with a title or a link.");
+  const items = parsed.data.filter((w) => (w.kind === "writeup" ? w.title : w.link));
+  for (const w of items) {
+    if (w.kind !== "writeup" && !capturableUrl(w.link)) {
+      return fail(`${w.link} isn't a public web address. Use one that starts with https://.`);
+    }
+    if (w.kind === "repo" && !githubRepo(capturableUrl(w.link)!)) {
+      return fail(`${w.link} isn't a GitHub repository address, such as https://github.com/you/project.`);
+    }
+  }
+
+  const notes: string[] = [];
+  const captured = await Promise.all(items.map((w) => (w.kind === "writeup" ? null : captureLink(user.id, w.link))));
+  const projects = items.map((w, i) => {
+    const c = captured[i];
+    if (c && !c.ok) notes.push(`${w.title || w.link}: ${c.error}`);
+    const got = c?.ok ? c.value : null;
+    return projectSchema.parse({
+      id: crypto.randomUUID(),
+      kind: w.kind,
+      link: w.kind === "writeup" ? "" : w.link,
+      title: (w.title || got?.title || w.link).slice(0, 100),
+      role: w.role,
+      problem: w.problem,
+      work: w.work,
+      outcome: w.outcome,
+      ...(got?.kind === "site" ? { shotKey: got.shotKey ?? "", capturedAt: got.capturedAt } : {}),
+      ...(got?.kind === "repo" ? { repo: got.repo, capturedAt: got.capturedAt } : {}),
+    });
+  });
+
+  const data = {
+    ...profile.data,
+    projects: [...projects, ...profile.data.projects].slice(0, 12),
+    setupStep: "done" as const,
+  };
+  await store.updateProfile(user.id, { data: profileDataSchema.parse(data) });
+  return ok({ notes });
 }
 
 /** Card screen: stock colour, typeface and layout of the business card. */

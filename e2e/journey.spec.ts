@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 /*
  * The whole owner journey, in order, against one local-mode account:
- * sign up, fill the setup steps, publish, share a private link, see it
+ * sign up, import a résumé, add work, publish, share a private link, see it
  * opened, turn it off and back on. Runs on desktop only (see
  * playwright.config.ts): local mode has one built-in account.
  */
@@ -26,26 +26,46 @@ test("a new owner sets up, publishes and shares their page", async ({ page, brow
   await page.getByLabel("Link", { exact: true }).fill(username);
   await expect(page.getByText(`/${username} is yours if you want it.`)).toBeVisible();
   await page.getByRole("button", { name: "Create my profile" }).click();
-  await expect(page).toHaveURL(/\/app\/profile$/);
 
-  // Unpublished pages are not public.
+  // Résumé: the AI notice is shown before the file can be chosen; fake mode reads any PDF as a two-job résumé.
+  await expect(page).toHaveURL(/\/app\/setup$/);
+  await expect(page.getByRole("heading", { name: "Start from your résumé" })).toBeVisible();
+  await expect(page.getByText(/read by Claude, an AI service/)).toBeVisible();
+  await page.getByLabel("Résumé or LinkedIn PDF").setInputFiles({
+    name: "resume.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.7\n% test résumé\n"),
+  });
+  await page.getByRole("button", { name: "Import PDF" }).click();
+  await expect(page.getByRole("heading", { name: "Show your work" })).toBeVisible();
+
+  // Leaving after the résumé step resumes at the work step.
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/app\/setup$/);
+  await expect(page.getByRole("heading", { name: "Show your work" })).toBeVisible();
+
+  // Work: a live site and a repository; fake mode captures both without the network.
+  await page.getByLabel("Site address").fill("https://ananya-portfolio.co");
+  await page.getByLabel("Title").fill("Checkout redesign");
+  await page.getByRole("button", { name: "Add another piece of work" }).click();
+  const second = page.getByRole("group", { name: "Work 2" });
+  await second.getByRole("radio", { name: /GitHub repository/ }).check();
+  await second.getByLabel("Repository address").fill("https://github.com/ananya-e2e/ledger-voice");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL(/\/app\/profile$/, { timeout: 15_000 });
+
+  // Nothing is public until Publish is pressed.
   expect((await request.get(`/${username}`)).status()).toBe(404);
 
-  // Setup steps
+  // Review: the import filled the experience; the checklist asks for one result before publishing.
   const checklist = page.locator("section[aria-labelledby=setup-title]");
   await expect(checklist).toBeVisible();
   const publish = checklist.getByRole("button", { name: "Publish" });
   await expect(publish).toBeDisabled();
-
-  // Each unfinished step opens its section and focuses the first field.
   await checklist.getByRole("button", { name: /Add one result with a number/ }).click();
   await page.getByRole("button", { name: "Add a highlight", exact: true }).click();
   await page.getByRole("textbox", { name: "Number", exact: true }).fill("40%");
   await page.getByRole("textbox", { name: "What it measures" }).fill("faster checkout");
-  await checklist.getByRole("button", { name: /Add a role or a project/ }).click();
-  await page.getByRole("button", { name: "Add a role", exact: true }).click();
-  await page.getByRole("textbox", { name: "Role", exact: true }).fill("Senior designer");
-  await page.getByRole("textbox", { name: "Company", exact: true }).fill("Razorpay");
   await expect(page.getByRole("status").filter({ hasText: "All changes saved" }).first()).toBeVisible({
     timeout: 10_000,
   });
@@ -58,7 +78,14 @@ test("a new owner sets up, publishes and shares their page", async ({ page, brow
   // The public page, its preview image and its downloads
   const pub = await request.get(`/${username}`);
   expect(pub.status()).toBe(200);
-  expect(await pub.text()).toContain("Ananya Rao");
+  const html = await pub.text();
+  expect(html).toContain("Ananya Rao");
+  // The site leads with the two pieces of work, before the imported experience.
+  const order = [...html.matchAll(/<section id="([a-z]+)" aria-labelledby/g)].map((m) => m[1]);
+  expect(order.slice(0, 2)).toEqual(["projects", "experience"]);
+  expect(html).toContain("Checkout redesign");
+  expect(html).toContain("A repository captured in fake mode.");
+  expect(html).toContain("Northwind Pay");
   const ogUrl = previewImage(await pub.text());
   expect(new URL(ogUrl).pathname).toBe(`/${username}/card.png`);
   const og = await request.get(ogUrl);
