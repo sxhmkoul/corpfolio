@@ -121,3 +121,23 @@ test("a new owner sets up, publishes and shares their page", async ({ page, brow
   await page.goto("/app/card");
   await expect(page.getByRole("button", { name: "Navy" })).toHaveAttribute("aria-pressed", "true");
 });
+
+test("changing the link keeps the old one forwarding", async ({ page, request }) => {
+  const moved = `${username}-new`;
+  await page.goto("/app/settings");
+  const field = page.getByRole("textbox", { name: "Your link" });
+  await field.fill(moved);
+  await page.getByRole("button", { name: "Change link" }).click();
+  await expect(page.getByText("Link changed")).toBeVisible();
+
+  // One permanent redirect, keeping the rest of the path.
+  const old = await request.get(`/${username}`, { maxRedirects: 0 });
+  expect(old.status()).toBe(308);
+  expect(new URL(old.headers()["location"]!, "http://x").pathname).toBe(`/${moved}`);
+  const pdf = await request.get(`/${username}/resume.pdf`, { maxRedirects: 0 });
+  expect(new URL(pdf.headers()["location"]!, "http://x").pathname).toBe(`/${moved}/resume.pdf`);
+
+  await page.goto(`/${username}`);
+  expect(new URL(page.url()).pathname).toBe(`/${moved}`);
+  await expect(page.getByText("Ananya Rao").first()).toBeVisible();
+});

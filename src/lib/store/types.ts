@@ -8,7 +8,6 @@ import type {
 } from "@/lib/profile/schema";
 
 export type ProfilePatch = Partial<{
-  username: string;
   data: ProfileData;
   template: TemplateKey;
   defaultView: ViewKey;
@@ -22,6 +21,14 @@ export type NewShareLink = {
   expiresAt: string | null;
 };
 
+/** The username belongs to another account, now or formerly. Thrown by writes, which check again. */
+export class UsernameTakenError extends Error {
+  constructor(username: string) {
+    super(`${username} is taken.`);
+    this.name = "UsernameTakenError";
+  }
+}
+
 /**
  * Storage for profiles and share links. Callers are responsible for
  * authorization: every owner-scoped method takes the owner's id.
@@ -29,8 +36,18 @@ export type NewShareLink = {
 export interface Store {
   getProfileByUser(userId: string): Promise<ProfileRecord | null>;
   getProfileByUsername(username: string): Promise<ProfileRecord | null>;
+  /** Taken by another account's current address or by one of its former addresses. */
   isUsernameTaken(username: string, exceptUserId?: string): Promise<boolean>;
+  /** Throws UsernameTakenError when the name is taken. */
   createProfile(userId: string, username: string, data: ProfileData): Promise<ProfileRecord>;
+  /**
+   * Moves the profile to a new address and keeps the old one as a former address that forwards
+   * and that nobody else can take. Moving back to one of your own former addresses frees it.
+   * Throws UsernameTakenError when the name is taken.
+   */
+  changeUsername(userId: string, username: string): Promise<ProfileRecord>;
+  /** The current address for a former one, or null when it is not a former address or the account is gone. */
+  resolveFormerUsername(username: string): Promise<string | null>;
   updateProfile(userId: string, patch: ProfilePatch): Promise<ProfileRecord>;
   deleteAccountData(userId: string): Promise<void>;
 

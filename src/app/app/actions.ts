@@ -22,6 +22,7 @@ import { media } from "@/lib/media";
 import { MAX_IMAGE_BYTES, unusedMedia, validateImage } from "@/lib/media/validate";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { store } from "@/lib/store";
+import { UsernameTakenError } from "@/lib/store/types";
 
 export type ActionResult<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -65,7 +66,12 @@ export async function claimUsername(_prev: ActionResult | null, form: FormData):
     .slice(0, 140);
   data.basics.status = status;
   data.basics.email = user.email;
-  await store.createProfile(user.id, username, data);
+  try {
+    await store.createProfile(user.id, username, data);
+  } catch (err) {
+    if (err instanceof UsernameTakenError) return fail(`${username} is taken. Try another.`);
+    throw err;
+  }
   redirect("/app/profile");
 }
 
@@ -128,7 +134,13 @@ export async function changeUsername(_prev: ActionResult | null, form: FormData)
   const username = parsed.data;
   if (username === profile.username) return ok(undefined);
   if (await store.isUsernameTaken(username, user.id)) return fail(`${username} is taken. Try another.`);
-  await store.updateProfile(user.id, { username });
+  try {
+    await store.changeUsername(user.id, username);
+  } catch (err) {
+    // Someone took it between the check and the write.
+    if (err instanceof UsernameTakenError) return fail(`${username} is taken. Try another.`);
+    throw err;
+  }
   updateTag(profileTag(profile.username));
   updateTag(profileTag(username));
   return ok(undefined);

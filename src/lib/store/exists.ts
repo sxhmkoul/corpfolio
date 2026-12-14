@@ -16,7 +16,8 @@ function supabase() {
 }
 
 type LocalDb = {
-  profiles: { id: string; username: string; published: boolean }[];
+  profiles: { id: string; userId: string; username: string; published: boolean }[];
+  usernameHistory?: { username: string; userId: string }[];
   shareLinks: { profileId: string; token: string }[];
 };
 
@@ -57,4 +58,21 @@ export async function shareLinkExists(username: string, token: string): Promise<
   const db = await readLocal();
   const profile = db.profiles.find((p) => p.username === username);
   return Boolean(profile && db.shareLinks.some((l) => l.token === token && l.profileId === profile.id));
+}
+
+/** The current address of a former one, or null when the name is not a former address or its account is gone. */
+export async function currentUsernameFor(former: string): Promise<string | null> {
+  if (supabaseUrl && secretKey) {
+    const history = await supabase().from("username_history").select("user_id").eq("username", former).maybeSingle();
+    if (history.error || !history.data) return null;
+    const profile = await supabase()
+      .from("profiles")
+      .select("username")
+      .eq("user_id", history.data.user_id)
+      .maybeSingle();
+    return profile.data?.username ?? null;
+  }
+  const db = await readLocal();
+  const owner = db.usernameHistory?.find((h) => h.username === former)?.userId;
+  return (owner && db.profiles.find((p) => p.userId === owner)?.username) ?? null;
 }

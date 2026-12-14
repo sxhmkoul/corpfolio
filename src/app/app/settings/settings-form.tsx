@@ -218,8 +218,8 @@ function UsernameForm({ host, username }: { host: string; username: string }) {
       </h2>
       <div className={`${group} ${groupPad} mt-3`}>
         <p className="max-w-[40rem] text-small text-slate">
-          If you change it, the old link stops working. Links you&apos;ve already sent will break, and so will printed
-          QR codes, so change it only if you need to.
+          If you change it, {host}/{username} keeps forwarding to the new link, so links you&apos;ve already sent and
+          printed QR codes keep working. Nobody else can take your old link.
         </p>
         <form action={action} className="mt-3 flex max-w-lg flex-wrap gap-2">
           <div className="flex h-9 min-w-0 flex-1 basis-64 overflow-hidden rounded-md border border-input bg-card focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">

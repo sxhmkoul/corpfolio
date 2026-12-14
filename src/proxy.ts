@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { REPEAT_OPEN_HEADER } from "@/lib/open-tracking";
-import { publishedProfileExists, shareLinkExists } from "@/lib/store/exists";
+import { currentUsernameFor, publishedProfileExists, shareLinkExists } from "@/lib/store/exists";
 
 /** "/name" or "/name/s/token": the shapes of a public profile and a private link. */
 const PROFILE_SHAPE = /^\/([^/]+)(?:\/s\/([^/]+))?\/?$/;
@@ -10,6 +10,10 @@ const TOKEN = /^[A-Za-z0-9_-]{8,64}$/;
 
 /** Top-level routes that are not usernames. Kept in step with RESERVED_USERNAMES. */
 const APP_ROUTES = new Set(["app", "login", "auth", "preview", "demo", "not-found", "dev", "media"]);
+
+/** Files under a profile address. They forward from a former address like the page does. */
+const PROFILE_FILE =
+  /^\/([^/]+)\/(?:resume\.pdf|contact\.vcf|opengraph-image[^/]*|s\/[^/]+\/(?:resume\.pdf|opengraph-image[^/]*))$/;
 
 /** Files served from the site root. Any other dotted name is not a profile and gets a 404. */
 const ROOT_FILES = /^(favicon\.ico|robots\.txt|sitemap\.xml|manifest\.webmanifest|(apple-)?icon[\w.-]*)$/;
@@ -25,11 +29,33 @@ export async function proxy(request: NextRequest) {
     const wellFormed = USERNAME.test(username) && (token === undefined || TOKEN.test(token));
     const exists =
       wellFormed && (token ? await shareLinkExists(username, token) : await publishedProfileExists(username));
-    if (!exists) return NextResponse.rewrite(new URL("/not-found", request.url));
+    if (!exists) {
+      const moved = wellFormed && (await forwardFormer(request, username));
+      return moved || NextResponse.rewrite(new URL("/not-found", request.url));
+    }
     return token ? markRepeatOpen(request, token) : NextResponse.next();
   }
 
+  // The résumé, contact file and preview images at a former address forward too.
+  const file = PROFILE_FILE.exec(pathname);
+  if (file && USERNAME.test(file[1]) && !APP_ROUTES.has(file[1])) {
+    return (await forwardFormer(request, file[1])) || NextResponse.next();
+  }
+
   return refreshSession(request);
+}
+
+/**
+ * A former address forwards permanently to the owner's current one, keeping the rest of the path
+ * and the query, so links already shared or printed keep working. Returns null when the name is
+ * not a former address, or its account was deleted.
+ */
+async function forwardFormer(request: NextRequest, former: string) {
+  const current = await currentUsernameFor(former);
+  if (!current || current === former) return null;
+  const url = request.nextUrl.clone();
+  url.pathname = `/${current}${url.pathname.slice(former.length + 1)}`;
+  return NextResponse.redirect(url, 308);
 }
 
 const REPEAT_WINDOW_SECONDS = 30 * 60;
@@ -95,5 +121,16 @@ async function refreshSession(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/app/:path*", "/preview", "/login", "/auth/:path*", "/:username", "/:username/s/:token"],
+  matcher: [
+    "/app/:path*",
+    "/preview",
+    "/login",
+    "/auth/:path*",
+    "/:username",
+    "/:username/s/:token",
+    "/:username/resume.pdf",
+    "/:username/contact.vcf",
+    "/:username/(opengraph-image.*)",
+    "/:username/s/:token/:file",
+  ],
 };

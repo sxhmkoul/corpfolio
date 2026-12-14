@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { profileDataSchema, type ProfileRecord, type ShareLink } from "@/lib/profile/schema";
 import { supabaseUrl } from "@/lib/config";
 import { newToken } from "./token";
-import type { ProfilePatch, Store } from "./types";
+import { UsernameTakenError, type ProfilePatch, type Store } from "./types";
 
 /**
  * Database access with the server-only secret key. It bypasses row-level
@@ -80,6 +80,12 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
   return res.data;
 }
 
+/** A unique-violation on the address, from the unique column or the former-address trigger. */
+function checkUsername<T>(res: { data: T; error: { message: string; code?: string } | null }, username: string): T {
+  if (res.error?.code === "23505") throw new UsernameTakenError(username);
+  return check(res);
+}
+
 async function ownProfileId(userId: string) {
   const row = check(await db().from("profiles").select("id").eq("user_id", userId).maybeSingle());
   if (!row) throw new Error("Profile not found");
@@ -96,19 +102,41 @@ export const supabaseStore: Store = {
     return row ? toProfile(row as ProfileRow) : null;
   },
   async isUsernameTaken(username, exceptUserId) {
-    let q = db().from("profiles").select("id").eq("username", username);
-    if (exceptUserId) q = q.neq("user_id", exceptUserId);
-    return (check(await q) ?? []).length > 0;
+    let current = db().from("profiles").select("id").eq("username", username);
+    let former = db().from("username_history").select("username").eq("username", username);
+    if (exceptUserId) {
+      current = current.neq("user_id", exceptUserId);
+      former = former.neq("user_id", exceptUserId);
+    }
+    const [a, b] = await Promise.all([current, former]);
+    return (check(a) ?? []).length > 0 || (check(b) ?? []).length > 0;
   },
   async createProfile(userId, username, data) {
-    const row = check(
+    const row = checkUsername(
       await db().from("profiles").insert({ user_id: userId, username, data, published: false }).select("*").single(),
+      username,
     );
     return toProfile(row as ProfileRow);
   },
+  async changeUsername(userId, username) {
+    const row = checkUsername(
+      await db().rpc("change_username", { p_user_id: userId, p_username: username }).single(),
+      username,
+    );
+    return toProfile(row as ProfileRow);
+  },
+  async resolveFormerUsername(username) {
+    const former = check(
+      await db().from("username_history").select("user_id").eq("username", username).maybeSingle(),
+    ) as { user_id: string } | null;
+    if (!former) return null;
+    const current = check(
+      await db().from("profiles").select("username").eq("user_id", former.user_id).maybeSingle(),
+    ) as { username: string } | null;
+    return current?.username ?? null;
+  },
   async updateProfile(userId, patch: ProfilePatch) {
     const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
-    if (patch.username !== undefined) update.username = patch.username;
     if (patch.data !== undefined) update.data = patch.data;
     if (patch.template !== undefined) update.template = patch.template;
     if (patch.defaultView !== undefined) update.default_view = patch.defaultView;

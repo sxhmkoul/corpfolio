@@ -4,12 +4,14 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { profileDataSchema, type ProfileRecord, type ShareLink } from "@/lib/profile/schema";
 import { newToken } from "./token";
-import type { NewShareLink, ProfilePatch, Store } from "./types";
+import { UsernameTakenError, type NewShareLink, type ProfilePatch, type Store } from "./types";
 
 /** Development store: everything in .data/db.json. Not for production. */
 
 type Db = {
   profiles: ProfileRecord[];
+  /** Former addresses. Kept after the account is deleted, so nobody else can take them. */
+  usernameHistory: { username: string; userId: string; changedAt: string }[];
   shareLinks: ShareLink[];
   opens: { linkId: string; openedAt: string }[];
 };
@@ -22,9 +24,12 @@ async function read(): Promise<Db> {
   try {
     const db = JSON.parse(await fs.readFile(file, "utf8")) as Db;
     db.profiles = db.profiles.map((p) => ({ ...p, data: profileDataSchema.parse(p.data) }));
+    db.usernameHistory ??= [];
     return db;
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return { profiles: [], shareLinks: [], opens: [] };
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+      return { profiles: [], usernameHistory: [], shareLinks: [], opens: [] };
+    }
     throw err;
   }
 }
@@ -42,6 +47,13 @@ function mutate<T>(fn: (db: Db) => T): Promise<T> {
   return run;
 }
 
+function taken(db: Db, username: string, exceptUserId?: string) {
+  return (
+    db.profiles.some((p) => p.username === username && p.userId !== exceptUserId) ||
+    db.usernameHistory.some((h) => h.username === username && h.userId !== exceptUserId)
+  );
+}
+
 function ownProfile(db: Db, userId: string) {
   const p = db.profiles.find((x) => x.userId === userId);
   if (!p) throw new Error("Profile not found");
@@ -56,10 +68,11 @@ export const localStore: Store = {
     return (await read()).profiles.find((p) => p.username === username) ?? null;
   },
   async isUsernameTaken(username, exceptUserId) {
-    return (await read()).profiles.some((p) => p.username === username && p.userId !== exceptUserId);
+    return taken(await read(), username, exceptUserId);
   },
   createProfile(userId, username, data) {
     return mutate((db) => {
+      if (taken(db, username, userId)) throw new UsernameTakenError(username);
       const now = new Date().toISOString();
       const record: ProfileRecord = {
         id: randomUUID(),
@@ -83,6 +96,23 @@ export const localStore: Store = {
       Object.assign(p, patch, { updatedAt: new Date().toISOString() });
       return p;
     });
+  },
+  changeUsername(userId, username) {
+    return mutate((db) => {
+      const p = ownProfile(db, userId);
+      if (p.username === username) return p;
+      if (taken(db, username, userId)) throw new UsernameTakenError(username);
+      const now = new Date().toISOString();
+      db.usernameHistory = db.usernameHistory.filter((h) => h.username !== username);
+      db.usernameHistory.push({ username: p.username, userId, changedAt: now });
+      Object.assign(p, { username, updatedAt: now });
+      return p;
+    });
+  },
+  async resolveFormerUsername(username) {
+    const db = await read();
+    const former = db.usernameHistory.find((h) => h.username === username);
+    return (former && db.profiles.find((p) => p.userId === former.userId)?.username) ?? null;
   },
   deleteAccountData(userId) {
     return mutate((db) => {
