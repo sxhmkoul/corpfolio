@@ -1,0 +1,47 @@
+import type { NextConfig } from "next";
+
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+  // Only our own editor preview may frame pages.
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  {
+    key: "Content-Security-Policy",
+    value: "frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'",
+  },
+];
+
+/** Private links carry a secret token in the URL: never send it on, never index it, never cache it. */
+const privateLinkHeaders = [
+  { key: "Referrer-Policy", value: "no-referrer" },
+  { key: "X-Robots-Tag", value: "noindex, nofollow" },
+  { key: "Cache-Control", value: "private, no-store" },
+];
+
+const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  cacheComponents: true,
+  partialPrefetching: true,
+  // react-pdf uses Node-only modules; load it at runtime instead of bundling it.
+  serverExternalPackages: ["@react-pdf/renderer"],
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+  async headers() {
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/:username/s/:token", headers: privateLinkHeaders },
+      { source: "/:username/s/:token/:file*", headers: privateLinkHeaders },
+      { source: "/app/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
+    ];
+  },
+};
+
+export default nextConfig;

@@ -1,0 +1,692 @@
+"use client";
+
+import { ChevronDownIcon, ExternalLinkIcon } from "lucide-react";
+import Link from "next/link";
+import { useState, type ReactNode } from "react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { setupSteps } from "@/lib/profile/progress";
+import {
+  REMOTE_OPTIONS,
+  SECTION_KEYS,
+  SECTION_LABELS,
+  STATUS_OPTIONS,
+  VIEW_KEYS,
+  VIEW_LABELS,
+  type ProfileData,
+  type ViewKey,
+} from "@/lib/profile/schema";
+import { hasContent } from "@/lib/profile/views";
+import { updateSettings } from "../actions";
+import { LinesField, ListEditor, Select, TagsField, TextArea, TextField, Toggle, newId } from "./fields";
+import { SetupChecklist } from "./setup-checklist";
+import { useAutosave, type SaveState } from "./use-autosave";
+
+export function Editor({
+  initial,
+  username,
+  host,
+  updatedAt,
+  published: initiallyPublished,
+}: {
+  initial: ProfileData;
+  username: string;
+  host: string;
+  updatedAt: string;
+  published: boolean;
+}) {
+  const [data, setData] = useState(initial);
+  const [published, setPublished] = useState(initiallyPublished);
+  const [previewView, setPreviewView] = useState<ViewKey>("recruiter");
+  const { state: save, savedAt, retryNow } = useAutosave(data, updatedAt);
+  const steps = setupSteps(data, published);
+  const showChecklist = !steps.every((st) => st.done);
+  const emptyViews = VIEW_KEYS.filter((v) => !data.views[v].some((k) => hasContent(data, k)));
+
+  const publish = async () => {
+    const res = await updateSettings({ published: true });
+    if (res.ok) setPublished(true);
+    return res.ok;
+  };
+
+  const set = <K extends keyof ProfileData>(key: K, value: ProfileData[K]) => setData((d) => ({ ...d, [key]: value }));
+  const setBasics = (patch: Partial<ProfileData["basics"]>) =>
+    setData((d) => ({ ...d, basics: { ...d.basics, ...patch } }));
+  const b = data.basics;
+
+  return (
+    <div className="mx-auto grid max-w-6xl gap-8 px-4 pt-6 pb-28 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="min-w-0">
+        <div className="mb-6 flex flex-wrap items-baseline justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-display font-extrabold">Your profile</h1>
+            <p className="text-small break-words text-slate">
+              {published ? (
+                <>
+                  Live at{" "}
+                  <a
+                    className="font-semibold text-postbox underline"
+                    href={`/${username}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {host}/{username}
+                  </a>
+                </>
+              ) : (
+                <>Your public page is off. Private links still work.</>
+              )}
+            </p>
+          </div>
+          <div className="hidden lg:block">
+            <SaveStatus state={save} onRetry={retryNow} />
+          </div>
+        </div>
+
+        {showChecklist && <SetupChecklist steps={steps} onPublish={publish} />}
+
+        <div className="flex flex-col gap-4">
+          <Group
+            id="group-basics"
+            title="The basics"
+            hint="What a recruiter or client reads in the first ten seconds."
+            defaultOpen
+          >
+            <TextField
+              label="Name"
+              value={b.name}
+              onChange={(name) => setBasics({ name })}
+              maxLength={80}
+              autoComplete="name"
+            />
+            <TextField
+              label="Headline"
+              value={b.headline}
+              onChange={(headline) => setBasics({ headline })}
+              maxLength={140}
+              placeholder="Product designer for fintech and B2B tools"
+              hint="What you do and for whom, in one line."
+            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Select
+                label="Status"
+                value={b.status}
+                onChange={(status) => setBasics({ status })}
+                options={STATUS_OPTIONS}
+              />
+              <Select
+                label="Work arrangement"
+                value={b.remote}
+                onChange={(remote) => setBasics({ remote })}
+                options={REMOTE_OPTIONS}
+              />
+            </div>
+            <TextField
+              label="Location"
+              value={b.location}
+              onChange={(location) => setBasics({ location })}
+              maxLength={80}
+              placeholder="Bengaluru, India"
+            />
+            <TextArea
+              label="About"
+              value={b.summary}
+              onChange={(summary) => setBasics({ summary })}
+              maxLength={800}
+              rows={4}
+              hint="Two or three sentences. Specific beats impressive."
+            />
+          </Group>
+
+          <Group id="group-contact" title="Contact and links">
+            <TextField
+              label="Email"
+              type="email"
+              value={b.email}
+              onChange={(email) => setBasics({ email })}
+              maxLength={200}
+              autoComplete="email"
+              inputMode="email"
+            />
+            <TextField
+              label="Phone"
+              type="tel"
+              value={b.phone}
+              onChange={(phone) => setBasics({ phone })}
+              maxLength={40}
+              autoComplete="tel"
+              inputMode="tel"
+            />
+            <Toggle
+              label="Show my phone number"
+              checked={b.showPhone}
+              onChange={(showPhone) => setBasics({ showPhone })}
+              hint="Off by default. When off, your number stays out of your page, PDF and contact card."
+            />
+            <ListEditor
+              items={b.links}
+              onChange={(links) => setBasics({ links })}
+              max={8}
+              addLabel="Add a link"
+              makeItem={() => ({ id: newId(), label: "", url: "" })}
+              itemTitle={(l) => l.label || "New link"}
+              render={(l, update) => (
+                <div className="grid gap-4 sm:grid-cols-[10rem_1fr]">
+                  <TextField
+                    label="Label"
+                    value={l.label}
+                    onChange={(label) => update({ label })}
+                    placeholder="LinkedIn"
+                    maxLength={40}
+                  />
+                  <TextField
+                    label="Address"
+                    value={l.url}
+                    onChange={(url) => update({ url })}
+                    placeholder="linkedin.com/in/you"
+                    maxLength={500}
+                    inputMode="url"
+                  />
+                </div>
+              )}
+            />
+          </Group>
+
+          <Group
+            id="group-highlights"
+            title="Highlights"
+            hint="Up to three results with numbers. These go at the top, where readers look first."
+          >
+            <ListEditor
+              items={data.highlights}
+              onChange={(v) => set("highlights", v)}
+              max={3}
+              addLabel="Add a highlight"
+              makeItem={() => ({ id: newId(), value: "", label: "" })}
+              itemTitle={(h) => [h.value, h.label].filter(Boolean).join(" ") || "New highlight"}
+              render={(h, update) => (
+                <div className="grid gap-4 sm:grid-cols-[8rem_1fr]">
+                  <TextField
+                    label="Number"
+                    value={h.value}
+                    onChange={(value) => update({ value })}
+                    placeholder="38%"
+                    maxLength={24}
+                  />
+                  <TextField
+                    label="What it measures"
+                    value={h.label}
+                    onChange={(label) => update({ label })}
+                    placeholder="fewer failed payments after the redesign"
+                    maxLength={120}
+                  />
+                </div>
+              )}
+            />
+          </Group>
+
+          <Group id="group-experience" title="Experience">
+            <ListEditor
+              items={data.experience}
+              onChange={(v) => set("experience", v)}
+              max={20}
+              addLabel="Add a role"
+              makeItem={() => ({
+                id: newId(),
+                company: "",
+                companyDescription: "",
+                confidential: false,
+                role: "",
+                start: "",
+                end: "",
+                location: "",
+                bullets: [],
+              })}
+              itemTitle={(e) => [e.role, e.company].filter(Boolean).join(", ") || "New role"}
+              render={(e, update) => (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <TextField label="Role" value={e.role} onChange={(role) => update({ role })} maxLength={80} />
+                    <TextField
+                      label="Company"
+                      value={e.company}
+                      onChange={(company) => update({ company })}
+                      maxLength={80}
+                    />
+                  </div>
+                  <Toggle
+                    label="Keep the company name private"
+                    checked={e.confidential}
+                    onChange={(confidential) => update({ confidential })}
+                    hint="Public pages show a description instead. Private links can show the real name."
+                  />
+                  {e.confidential && (
+                    <TextField
+                      label="Describe the company instead"
+                      value={e.companyDescription}
+                      onChange={(companyDescription) => update({ companyDescription })}
+                      placeholder="A Series C payments company"
+                      maxLength={80}
+                    />
+                  )}
+                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                    <TextField
+                      label="Started"
+                      value={e.start}
+                      onChange={(start) => update({ start })}
+                      placeholder="2022"
+                      maxLength={20}
+                    />
+                    <TextField
+                      label="Ended"
+                      value={e.end}
+                      onChange={(end) => update({ end })}
+                      placeholder="Leave blank if current"
+                      maxLength={20}
+                    />
+                    <div className="col-span-2 sm:col-span-1">
+                      <TextField
+                        label="Location"
+                        value={e.location}
+                        onChange={(location) => update({ location })}
+                        maxLength={80}
+                      />
+                    </div>
+                  </div>
+                  <LinesField
+                    label="What you did"
+                    value={e.bullets}
+                    onChange={(bullets) => update({ bullets })}
+                    max={12}
+                    hint="One point per line. Lead with the result: “Cut onboarding time from 9 days to 2.”"
+                  />
+                </>
+              )}
+            />
+          </Group>
+
+          <Group
+            id="group-projects"
+            title="Projects and case studies"
+            hint="Problem, what you did, and the result. Readers open the project closest to their need first."
+          >
+            <ListEditor
+              items={data.projects}
+              onChange={(v) => set("projects", v)}
+              max={12}
+              addLabel="Add a project"
+              makeItem={() => ({
+                id: newId(),
+                title: "",
+                problem: "",
+                role: "",
+                work: "",
+                outcome: "",
+                link: "",
+                imageUrl: "",
+                tags: [],
+                confidential: false,
+              })}
+              itemTitle={(p) => p.title || "New project"}
+              render={(p, update) => (
+                <>
+                  <TextField label="Title" value={p.title} onChange={(title) => update({ title })} maxLength={100} />
+                  <TextArea
+                    label="The problem"
+                    value={p.problem}
+                    onChange={(problem) => update({ problem })}
+                    maxLength={600}
+                  />
+                  <TextField
+                    label="Your role"
+                    value={p.role}
+                    onChange={(role) => update({ role })}
+                    placeholder="Design lead, with 2 engineers and a PM"
+                    maxLength={200}
+                  />
+                  <TextArea
+                    label="What you did"
+                    value={p.work}
+                    onChange={(work) => update({ work })}
+                    maxLength={1200}
+                    rows={4}
+                  />
+                  <TextField
+                    label="Result"
+                    value={p.outcome}
+                    onChange={(outcome) => update({ outcome })}
+                    placeholder="Failed payments down 38%"
+                    maxLength={300}
+                    hint="A number if you have one."
+                  />
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <TextField
+                      label="Link to more"
+                      value={p.link}
+                      onChange={(link) => update({ link })}
+                      inputMode="url"
+                      maxLength={500}
+                    />
+                    <TextField
+                      label="Image address"
+                      value={p.imageUrl}
+                      onChange={(imageUrl) => update({ imageUrl })}
+                      inputMode="url"
+                      maxLength={500}
+                      hint="Shown in the Studio template."
+                    />
+                  </div>
+                  <TagsField label="Tags" value={p.tags} onChange={(tags) => update({ tags })} max={10} />
+                  <Toggle
+                    label="Confidential (NDA)"
+                    checked={p.confidential}
+                    onChange={(confidential) => update({ confidential })}
+                    hint="Hidden from your public page. Shown only on private links you allow."
+                  />
+                </>
+              )}
+            />
+          </Group>
+
+          <Group
+            id="group-services"
+            title="Services"
+            hint="For freelance work: what you offer, a starting price, and how long it takes."
+          >
+            <ListEditor
+              items={data.services}
+              onChange={(v) => set("services", v)}
+              max={8}
+              addLabel="Add a service"
+              makeItem={() => ({ id: newId(), name: "", description: "", startingPrice: "", turnaround: "" })}
+              itemTitle={(s) => s.name || "New service"}
+              render={(s, update) => (
+                <>
+                  <TextField label="Service" value={s.name} onChange={(name) => update({ name })} maxLength={80} />
+                  <TextArea
+                    label="Description"
+                    value={s.description}
+                    onChange={(description) => update({ description })}
+                    maxLength={400}
+                  />
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <TextField
+                      label="Starting price"
+                      value={s.startingPrice}
+                      onChange={(startingPrice) => update({ startingPrice })}
+                      placeholder="From ₹60k"
+                      maxLength={40}
+                    />
+                    <TextField
+                      label="Turnaround"
+                      value={s.turnaround}
+                      onChange={(turnaround) => update({ turnaround })}
+                      placeholder="5 days"
+                      maxLength={40}
+                    />
+                  </div>
+                </>
+              )}
+            />
+          </Group>
+
+          <Group id="group-testimonials" title="Testimonials">
+            <ListEditor
+              items={data.testimonials}
+              onChange={(v) => set("testimonials", v)}
+              max={10}
+              addLabel="Add a testimonial"
+              makeItem={() => ({ id: newId(), quote: "", name: "", role: "", company: "" })}
+              itemTitle={(t) => t.name || "New testimonial"}
+              render={(t, update) => (
+                <>
+                  <TextArea
+                    label="What they said"
+                    value={t.quote}
+                    onChange={(quote) => update({ quote })}
+                    maxLength={600}
+                  />
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <TextField label="Name" value={t.name} onChange={(name) => update({ name })} maxLength={80} />
+                    <TextField label="Role" value={t.role} onChange={(role) => update({ role })} maxLength={80} />
+                    <TextField
+                      label="Company"
+                      value={t.company}
+                      onChange={(company) => update({ company })}
+                      maxLength={80}
+                    />
+                  </div>
+                </>
+              )}
+            />
+          </Group>
+
+          <Group id="group-skills" title="Skills">
+            <TagsField label="Skills" value={data.skills} onChange={(v) => set("skills", v)} max={40} />
+          </Group>
+
+          <Group id="group-education" title="Education and certifications">
+            <ListEditor
+              items={data.education}
+              onChange={(v) => set("education", v)}
+              max={8}
+              addLabel="Add education"
+              makeItem={() => ({ id: newId(), school: "", degree: "", start: "", end: "" })}
+              itemTitle={(e) => e.degree || e.school || "New education"}
+              render={(e, update) => (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <TextField
+                      label="Degree"
+                      value={e.degree}
+                      onChange={(degree) => update({ degree })}
+                      maxLength={120}
+                    />
+                    <TextField
+                      label="School"
+                      value={e.school}
+                      onChange={(school) => update({ school })}
+                      maxLength={120}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <TextField label="Started" value={e.start} onChange={(start) => update({ start })} maxLength={20} />
+                    <TextField label="Finished" value={e.end} onChange={(end) => update({ end })} maxLength={20} />
+                  </div>
+                </>
+              )}
+            />
+            <ListEditor
+              items={data.certifications}
+              onChange={(v) => set("certifications", v)}
+              max={12}
+              addLabel="Add a certification"
+              makeItem={() => ({ id: newId(), name: "", issuer: "", year: "" })}
+              itemTitle={(c) => c.name || "New certification"}
+              render={(c, update) => (
+                <div className="grid gap-4 sm:grid-cols-[1fr_1fr_6rem]">
+                  <TextField
+                    label="Certification"
+                    value={c.name}
+                    onChange={(name) => update({ name })}
+                    maxLength={120}
+                  />
+                  <TextField
+                    label="Issuer"
+                    value={c.issuer}
+                    onChange={(issuer) => update({ issuer })}
+                    maxLength={120}
+                  />
+                  <TextField
+                    label="Year"
+                    value={c.year}
+                    onChange={(year) => update({ year })}
+                    maxLength={10}
+                    inputMode="numeric"
+                  />
+                </div>
+              )}
+            />
+          </Group>
+
+          <Group
+            id="group-views"
+            title="What each view shows"
+            hint="Recruiters and clients want different things. Pick the sections for each. Empty sections are hidden automatically."
+          >
+            {emptyViews.length > 0 && (
+              <p role="status" className="rounded-md border border-signal-edge bg-signal-wash px-3 py-2.5 text-small">
+                {emptyViews.map((v) => VIEW_LABELS[v]).join(" and ")} {emptyViews.length > 1 ? "show" : "shows"} only
+                your name and contact details: none of the sections ticked for {emptyViews.length > 1 ? "them" : "it"}{" "}
+                have anything in them yet.
+              </p>
+            )}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-small">
+                <thead>
+                  <tr className="text-slate">
+                    <th className="py-2 pr-4 font-normal">Section</th>
+                    {VIEW_KEYS.map((v) => (
+                      <th key={v} className="px-2 py-2 text-center font-normal">
+                        {VIEW_LABELS[v]}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-rule border-t border-rule">
+                  {SECTION_KEYS.map((key) => (
+                    <tr key={key}>
+                      <td className="py-2.5 pr-4">{SECTION_LABELS[key]}</td>
+                      {VIEW_KEYS.map((v) => {
+                        const on = data.views[v].includes(key);
+                        return (
+                          <td key={v} className="px-2 py-2.5 text-center">
+                            <input
+                              type="checkbox"
+                              checked={on}
+                              aria-label={`${SECTION_LABELS[key]} in ${VIEW_LABELS[v]}`}
+                              className="size-5 accent-postbox"
+                              onChange={() =>
+                                set("views", {
+                                  ...data.views,
+                                  [v]: on
+                                    ? data.views[v].filter((k) => k !== key)
+                                    : SECTION_KEYS.filter((k) => k === key || data.views[v].includes(k)),
+                                })
+                              }
+                            />
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Group>
+        </div>
+      </div>
+
+      <aside className="hidden min-w-0 lg:block">
+        <div className="sticky top-20">
+          <Tabs value={previewView} onValueChange={(v) => setPreviewView(v as ViewKey)}>
+            <div className="flex items-center justify-between gap-3">
+              <TabsList aria-label="Preview as">
+                {VIEW_KEYS.map((v) => (
+                  <TabsTrigger key={v} value={v}>
+                    {VIEW_LABELS[v]}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+              <a
+                href={`/preview?view=${previewView}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-small font-semibold text-postbox underline"
+              >
+                Open full size
+                <ExternalLinkIcon className="size-3.5" aria-hidden />
+              </a>
+            </div>
+            <div className="h-[calc(100vh-9rem)] overflow-hidden rounded-xl border bg-card">
+              <iframe
+                key={`${previewView}-${savedAt}`}
+                title={`Preview of your profile, ${VIEW_LABELS[previewView].toLowerCase()}`}
+                src={`/preview?view=${previewView}&v=${encodeURIComponent(savedAt)}`}
+                className="h-[125%] w-[125%] origin-top-left scale-[0.8]"
+              />
+            </div>
+          </Tabs>
+        </div>
+      </aside>
+
+      <div className="fixed inset-x-0 bottom-0 z-10 border-t bg-background px-4 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:hidden">
+        <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
+          <SaveStatus state={save} onRetry={retryNow} />
+          <Link href="/preview?view=recruiter" className={buttonVariants({ variant: "outline" })}>
+            Preview
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Group({
+  id,
+  title,
+  hint,
+  children,
+  defaultOpen,
+}: {
+  id: string;
+  title: string;
+  hint?: string;
+  children: ReactNode;
+  defaultOpen?: boolean;
+}) {
+  return (
+    <details id={id} open={defaultOpen} className="group scroll-mt-24 rounded-xl border bg-card">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-xl px-4 py-3 transition-colors hover:bg-ink/[0.03] sm:px-5 [&::-webkit-details-marker]:hidden">
+        <span className="text-lead font-semibold">{title}</span>
+        <ChevronDownIcon
+          aria-hidden
+          className="size-5 shrink-0 text-slate transition-transform duration-200 ease-out-quint group-open:rotate-180"
+        />
+      </summary>
+      <div className="flex flex-col gap-5 px-4 pb-5 sm:px-5">
+        {hint && <p className="-mt-1 text-small text-slate">{hint}</p>}
+        {children}
+      </div>
+    </details>
+  );
+}
+
+const SAVE_TEXT: Record<SaveState["kind"], string> = {
+  saved: "All changes saved",
+  dirty: "Unsaved changes",
+  saving: "Saving…",
+  retrying: "Couldn't save. Trying again…",
+  offline: "You're offline. Your edits are kept here and save when you reconnect.",
+  invalid: "",
+};
+
+function SaveStatus({ state, onRetry }: { state: SaveState; onRetry: () => void }) {
+  const problem = state.kind === "retrying" || state.kind === "offline" || state.kind === "invalid";
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <p
+        role="status"
+        aria-live="polite"
+        className={`min-w-0 text-small ${problem ? "font-semibold text-danger" : "text-slate"}`}
+      >
+        {state.kind === "invalid" ? state.message : SAVE_TEXT[state.kind]}
+      </p>
+      {state.kind === "retrying" && (
+        <Button size="sm" variant="outline" onClick={onRetry}>
+          Retry now
+        </Button>
+      )}
+    </div>
+  );
+}

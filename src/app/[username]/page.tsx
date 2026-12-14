@@ -1,0 +1,48 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { ProfileTemplate } from "@/components/templates";
+import { getPublishedProfile } from "@/lib/profile/public";
+import { VIEW_KEYS, type ViewKey } from "@/lib/profile/schema";
+import { visibleProfile } from "@/lib/profile/views";
+
+export async function generateMetadata({ params }: PageProps<"/[username]">): Promise<Metadata> {
+  const { username } = await params;
+  const p = await getPublishedProfile(username);
+  if (!p) return { title: "Profile not found" };
+  const b = p.data.basics;
+  const title = b.headline ? `${b.name}: ${b.headline}` : b.name || username;
+  return {
+    title,
+    description: b.summary.slice(0, 200) || undefined,
+    openGraph: { title, description: b.summary.slice(0, 200) || undefined, type: "profile" },
+    twitter: { card: "summary_large_image", title },
+  };
+}
+
+export default function PublicProfilePage(props: PageProps<"/[username]">) {
+  return (
+    <Suspense fallback={<div className="min-h-screen" />}>
+      <PublicProfile {...props} />
+    </Suspense>
+  );
+}
+
+async function PublicProfile({ params, searchParams }: PageProps<"/[username]">) {
+  const { username } = await params;
+  const p = await getPublishedProfile(username);
+  if (!p) notFound();
+
+  const requested = (await searchParams).view;
+  const view: ViewKey = VIEW_KEYS.includes(requested as ViewKey) ? (requested as ViewKey) : p.defaultView;
+
+  return (
+    <ProfileTemplate
+      template={p.template}
+      profile={visibleProfile(p.data, view)}
+      username={p.username}
+      updatedAt={p.updatedAt}
+      links={{ pdf: `/${p.username}/resume.pdf?view=${view}`, vcf: `/${p.username}/contact.vcf` }}
+    />
+  );
+}

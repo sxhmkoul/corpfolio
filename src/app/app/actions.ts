@@ -1,0 +1,179 @@
+"use server";
+
+import { updateTag } from "next/cache";
+import { redirect } from "next/navigation";
+import { createClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import { requireUser } from "@/lib/auth";
+import { isSupabaseConfigured, supabaseUrl } from "@/lib/config";
+import { profileTag } from "@/lib/profile/public";
+import {
+  STATUS_OPTIONS,
+  TEMPLATE_KEYS,
+  VIEW_KEYS,
+  cardStyleSchema,
+  emptyProfileData,
+  profileDataSchema,
+  usernameSchema,
+  type ShareLink,
+  type Status,
+} from "@/lib/profile/schema";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { store } from "@/lib/store";
+
+export type ActionResult<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
+
+const ok = <T>(value: T): ActionResult<T> => ({ ok: true, value });
+const fail = (error: string): ActionResult<never> => ({ ok: false, error });
+
+async function ownProfile() {
+  const user = await requireUser();
+  const profile = await store.getProfileByUser(user.id);
+  if (!profile) redirect("/app");
+  return { user, profile };
+}
+
+/** Live check while typing a link on the first-run screen. */
+export async function checkUsername(raw: string): Promise<ActionResult<{ available: boolean }>> {
+  const user = await requireUser();
+  const parsed = usernameSchema.safeParse(raw);
+  if (!parsed.success) return fail(parsed.error.issues[0]!.message);
+  return ok({ available: !(await store.isUsernameTaken(parsed.data, user.id)) });
+}
+
+const STATUS_KEYS = Object.keys(STATUS_OPTIONS) as [Status, ...Status[]];
+
+/** First run: pick a link, say who you are, and create the profile (unpublished). */
+export async function claimUsername(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  if (await store.getProfileByUser(user.id)) redirect("/app");
+
+  const parsed = usernameSchema.safeParse(form.get("username"));
+  if (!parsed.success) return fail(parsed.error.issues[0]!.message);
+  const username = parsed.data;
+  if (await store.isUsernameTaken(username)) return fail(`${username} is taken. Try another.`);
+
+  const status = z.enum(STATUS_KEYS).catch("both").parse(form.get("status"));
+  const data = emptyProfileData();
+  data.basics.name = String(form.get("name") ?? "")
+    .trim()
+    .slice(0, 80);
+  data.basics.headline = String(form.get("headline") ?? "")
+    .trim()
+    .slice(0, 140);
+  data.basics.status = status;
+  data.basics.email = user.email;
+  await store.createProfile(user.id, username, data);
+  redirect("/app/profile");
+}
+
+export async function saveProfile(input: unknown): Promise<ActionResult<{ updatedAt: string }>> {
+  const { user, profile } = await ownProfile();
+  const parsed = profileDataSchema.safeParse(input);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]!;
+    return fail(`Couldn't save: ${issue.path.join(" › ")}: ${issue.message}`);
+  }
+  // The card's look is edited on the Card screen. Keep the stored one, so an editor tab opened
+  // earlier can't put back an old look when it saves.
+  const saved = await store.updateProfile(user.id, { data: { ...parsed.data, card: profile.data.card } });
+  updateTag(profileTag(profile.username));
+  return ok({ updatedAt: saved.updatedAt });
+}
+
+/** Card screen: stock colour, typeface and layout of the business card. */
+export async function saveCardStyle(input: unknown): Promise<ActionResult> {
+  const { user, profile } = await ownProfile();
+  const parsed = cardStyleSchema.safeParse(input);
+  if (!parsed.success) return fail("That card style isn't valid.");
+  await store.updateProfile(user.id, { data: { ...profile.data, card: parsed.data } });
+  return ok(undefined);
+}
+
+const settingsSchema = z.object({
+  template: z.enum(TEMPLATE_KEYS).optional(),
+  defaultView: z.enum(VIEW_KEYS).optional(),
+  published: z.boolean().optional(),
+});
+
+export async function updateSettings(input: z.input<typeof settingsSchema>): Promise<ActionResult> {
+  const { user, profile } = await ownProfile();
+  const parsed = settingsSchema.safeParse(input);
+  if (!parsed.success) return fail("Those settings aren't valid.");
+  await store.updateProfile(user.id, parsed.data);
+  updateTag(profileTag(profile.username));
+  return ok(undefined);
+}
+
+export async function changeUsername(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const { user, profile } = await ownProfile();
+  const parsed = usernameSchema.safeParse(form.get("username"));
+  if (!parsed.success) return fail(parsed.error.issues[0]!.message);
+  const username = parsed.data;
+  if (username === profile.username) return ok(undefined);
+  if (await store.isUsernameTaken(username, user.id)) return fail(`${username} is taken. Try another.`);
+  await store.updateProfile(user.id, { username });
+  updateTag(profileTag(profile.username));
+  updateTag(profileTag(username));
+  return ok(undefined);
+}
+
+const newLinkSchema = z.object({
+  label: z.string().trim().min(1, "Add a name so you can tell links apart.").max(80),
+  view: z.enum(VIEW_KEYS),
+  showConfidential: z.boolean(),
+  expiresInDays: z.number().int().min(0).max(365),
+});
+
+export async function createShareLink(input: z.input<typeof newLinkSchema>): Promise<ActionResult<ShareLink>> {
+  const { user } = await ownProfile();
+  const parsed = newLinkSchema.safeParse(input);
+  if (!parsed.success) return fail(parsed.error.issues[0]!.message);
+  const { expiresInDays, ...rest } = parsed.data;
+  const expiresAt = expiresInDays > 0 ? new Date(Date.now() + expiresInDays * 86_400_000).toISOString() : null;
+  return ok(await store.createShareLink(user.id, { ...rest, expiresAt }));
+}
+
+export async function revokeShareLink(linkId: string): Promise<ActionResult> {
+  const { user } = await ownProfile();
+  await store.revokeShareLink(user.id, z.uuid().parse(linkId));
+  return ok(undefined);
+}
+
+/** Undo for revokeShareLink: the same address works again. */
+export async function restoreShareLink(linkId: string): Promise<ActionResult> {
+  const { user } = await ownProfile();
+  await store.restoreShareLink(user.id, z.uuid().parse(linkId));
+  return ok(undefined);
+}
+
+export async function signOut() {
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    await supabase.auth.signOut();
+  }
+  redirect("/");
+}
+
+export async function deleteAccount(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const { user, profile } = await ownProfile();
+  if (
+    String(form.get("confirm") ?? "")
+      .trim()
+      .toLowerCase() !== profile.username
+  ) {
+    return fail(`Type ${profile.username} to confirm.`);
+  }
+  await store.deleteAccountData(user.id);
+  updateTag(profileTag(profile.username));
+
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    await supabase.auth.signOut();
+    const admin = createClient(supabaseUrl, process.env.SUPABASE_SECRET_KEY!, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    await admin.auth.admin.deleteUser(user.id);
+  }
+  redirect("/");
+}

@@ -1,0 +1,45 @@
+import { REMOTE_OPTIONS, STATUS_OPTIONS, type ProfileData } from "./schema";
+
+/** Only http(s) links reach a page; anything else (javascript:, data:) is dropped. */
+export function safeUrl(raw: string): string | null {
+  const value = raw.trim();
+  if (!value) return null;
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function prettyUrl(raw: string) {
+  return raw.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+}
+
+export function formatDate(iso: string) {
+  return new Date(iso).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+export function statusLabel(basics: ProfileData["basics"]) {
+  return STATUS_OPTIONS[basics.status];
+}
+
+export function workSetup(basics: ProfileData["basics"]) {
+  return basics.remote === "any" ? "" : REMOTE_OPTIONS[basics.remote];
+}
+
+export function initials(name: string) {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0]!.toUpperCase())
+      .join("") || "?"
+  );
+}

@@ -1,0 +1,248 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-14T04:11:26.023471+00:00",
+  "title": "Design System: Corpfolio",
+  "extensions": {
+    "colorMeta": {
+      "postbox": {
+        "role": "primary",
+        "displayName": "Postbox",
+        "canonical": "#0d5c48",
+        "tonalRamp": ["#052a21", "#094536", "#0d5c48", "#2f7a66", "#5c9886", "#93bcae", "#c3dad1", "#eaf0ec"]
+      },
+      "signal": {
+        "role": "secondary",
+        "displayName": "Signal",
+        "canonical": "#e9b949",
+        "tonalRamp": ["#4a3608", "#7a5a10", "#b58a22", "#e9b949", "#efcb75", "#f4dc9f", "#f8eac4", "#fbf3d9"]
+      },
+      "danger": {
+        "role": "secondary",
+        "displayName": "Danger",
+        "canonical": "#a3271b",
+        "tonalRamp": ["#3d0d08", "#6a1a12", "#a3271b", "#c4554a", "#d9867d", "#e5b8b2", "#f2d8d4", "#fbf1ef"]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#18202b",
+        "tonalRamp": ["#18202b", "#3b4552", "#5a6472", "#6b7580", "#aeb7b2", "#d3d9d5", "#ecefec", "#f4f6f4"]
+      }
+    },
+    "typographyMeta": {
+      "hero": {
+        "displayName": "Hero",
+        "purpose": "Landing headline only."
+      },
+      "display": {
+        "displayName": "Display",
+        "purpose": "Sign-in and status titles."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Screen h1."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card names, landing section heads."
+      },
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "Section headings in a screen."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Paragraphs and inputs (17px, no iOS zoom)."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "Labels, hints, buttons."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Meta and timestamps."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card",
+        "value": "0 1px 0 #d3d9d5, 0 18px 40px -18px rgb(24 32 43 / 0.35)",
+        "purpose": "The business card only."
+      },
+      {
+        "name": "segment",
+        "value": "0 1px 2px rgb(24 32 43 / 0.1), 0 0 0 0.5px rgb(24 32 43 / 0.06)",
+        "purpose": "The selected segment of a segmented control; a switch thumb."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-quint",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "State changes: dialog entrances, switch thumb, chevrons."
+      },
+      {
+        "name": "press",
+        "value": "scale 0.97, 100ms ease-out, on pointer-down",
+        "purpose": "Every button and nav segment answers the press instantly."
+      },
+      {
+        "name": "card-follow-spring",
+        "value": "damping ratio 1.0, response 0.35s",
+        "purpose": "Business card tilt toward the pointer; fine pointers only."
+      },
+      {
+        "name": "card-turn-spring",
+        "value": "damping ratio 1.0, response 0.45s",
+        "purpose": "Business card half-turn from a tap, click or key: no momentum, no bounce."
+      },
+      {
+        "name": "card-throw-spring",
+        "value": "damping ratio 0.8, response 0.4s; release velocity handed off; landing chosen by momentum projection (rate 0.99)",
+        "purpose": "Business card released after a sideways drag."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one next action on a screen.",
+      "html": "<button class=\"ds-btn\">Publish my page</button>",
+      "css": ".ds-btn{font:600 0.9375rem/1 \"Allo\",system-ui,sans-serif;height:44px;padding:0 20px;border:0;border-radius:9999px;background:#0d5c48;color:#fff;cursor:pointer;transition:background .15s}.ds-btn:hover{background:#094536}.ds-btn:focus-visible{outline:none;box-shadow:0 0 0 3px rgb(13 92 72/.5)}.ds-btn:active{transform:translateY(1px)}"
+    },
+    {
+      "name": "Gray Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Every secondary action: a tinted fill, no outline.",
+      "html": "<button class=\"ds-btn-o\">Export my data</button>",
+      "css": ".ds-btn-o{font:600 0.9375rem/1 \"Allo\",system-ui,sans-serif;height:44px;padding:0 20px;border:0;background:rgb(24 32 43 / 0.07);border-radius:9999px;color:#18202b;cursor:pointer;transition:border-color .15s}.ds-btn-o:hover{border-color:#18202b}.ds-btn-o:focus-visible{outline:none;box-shadow:0 0 0 3px rgb(13 92 72/.5)}.ds-btn-o:active{transform:translateY(1px)}"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Delete, after typed confirmation.",
+      "html": "<button class=\"ds-btn-d\">Delete account</button>",
+      "css": ".ds-btn-d{font:600 0.9375rem/1 \"Allo\",system-ui,sans-serif;height:44px;padding:0 20px;border:0;border-radius:9999px;background:#a3271b;color:#fff;cursor:pointer}.ds-btn-d:hover{background:#8a2117}.ds-btn-d:focus-visible{outline:none;box-shadow:0 0 0 3px rgb(163 39 27/.4)}.ds-btn-d:active{transform:translateY(1px)}"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Text field, 44px, body text.",
+      "html": "<input class=\"ds-in\" placeholder=\"Type your name\">",
+      "css": ".ds-in{font:400 1.0625rem/1.4 \"Allo\",system-ui,sans-serif;height:44px;padding:0 12px;border:1px solid #aeb7b2;border-radius:9.6px;background:#fff;color:#18202b}.ds-in:hover{border-color:#18202b}.ds-in:focus-visible{outline:none;border-color:#0d5c48;box-shadow:0 0 0 3px rgb(13 92 72/.5)}"
+    },
+    {
+      "name": "Grouped Rows",
+      "kind": "card",
+      "refersTo": "group",
+      "description": "Settings and lists: a white group on porcelain, rows divided by inset hairlines.",
+      "html": "<div class=\"ds-grp\"><div class=\"ds-row\"><span>Public page</span><span class=\"ds-sw\"></span></div><div class=\"ds-row\"><span>Public page shows</span><span>Recruiter view</span></div></div>",
+      "css": ".ds-grp{background:#fff;border-radius:21.6px;font:400 1.0625rem/1.4 \"Allo\",system-ui,sans-serif;color:#18202b}.ds-row{margin-left:16px;padding:12px 16px 12px 0;min-height:56px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid #d3d9d5}.ds-row:first-child{border-top:0}.ds-sw{width:51px;height:31px;border-radius:9999px;background:#0d5c48}"
+    },
+    {
+      "name": "Signal Notice",
+      "kind": "card",
+      "refersTo": "notice-signal",
+      "description": "Needs attention, not an error.",
+      "html": "<div class=\"ds-note\">Your public page is off, so this QR code leads to a not-found page.</div>",
+      "css": ".ds-note{font:400 0.9375rem/1.45 \"Allo\",system-ui,sans-serif;padding:16px;border:1px solid #e2c66f;border-radius:21.6px;background:#fbf3d9;color:#18202b;max-width:28rem}"
+    },
+    {
+      "name": "Business Card",
+      "kind": "custom",
+      "refersTo": "business-card",
+      "description": "The signature object; the only lifted surface.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-t\"><div><p class=\"ds-card-n\">Ananya Rao</p><p class=\"ds-card-h\">Product designer for fintech and B2B tools</p></div><p class=\"ds-card-u\">corpfolio.app/ananya</p></div><div class=\"ds-card-q\"><svg viewBox=\"0 0 7 7\" width=\"100%\" height=\"100%\"><path fill=\"#18202b\" d=\"M0 0h3v3H0zM4 0h3v3H4zM0 4h3v3H0zM4 4h1v1H4zM6 4h1v1H6zM5 5h1v1H5zM4 6h1v1H4zM6 6h1v1H6z\"/></svg></div></div>",
+      "css": ".ds-card{font-family:\"Allo\",system-ui,sans-serif;display:flex;gap:16px;justify-content:space-between;aspect-ratio:1.75/1;width:26rem;max-width:100%;box-sizing:border-box;padding:20px;border-radius:21.6px;background:#0d5c48;color:#fff;box-shadow:0 1px 0 #d3d9d5,0 18px 40px -18px rgb(24 32 43/.35)}.ds-card-t{display:flex;flex-direction:column;justify-content:space-between;min-width:0}.ds-card-n{margin:0;font-size:1.375rem;font-weight:700;line-height:1.2;letter-spacing:0}.ds-card-h{margin:6px 0 0;font-size:.8125rem;color:rgb(255 255 255/.8)}.ds-card-u{margin:0;font-size:.8125rem;font-weight:600;color:rgb(255 255 255/.9)}.ds-card-q{height:100%;aspect-ratio:1;box-sizing:border-box;padding:10px;border-radius:8px;background:#fff}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Postbox",
+    "overview": "Corpfolio is dependable delivery. A job seeker or freelancer drops their work in once and it arrives every time: at a recruiter's inbox as a link, on a client's phone as a contact, on a desk as a PDF. The interface behaves like a well-run post office: calm, plain, legible from across the room, never clever at the reader's expense. The colour of the brand is the colour of the postbox, a deep green that means \"this will get there\".\n\nThe app chrome stays quiet so the person's own profile is the loudest thing on screen. Since the December 2026 refresh it follows Apple's interface conventions, translated for the web: white groups resting on a porcelain page (the iOS Settings model), a translucent bar that content scrolls under, capsule buttons that answer the press instantly, large titles, and one object that moves under the hand like a real thing: the green business card.\n\nRejected on purpose: SaaS-card kits with shadows on every panel, gradient washes, eyebrow labels over headings, dark mode as a default look, and any visual trick that makes the reader install, sign up or wait.",
+    "keyCharacteristics": [
+      "Porcelain page, white grouped surfaces with no outline, inset hairlines between rows; no decorative shadows.",
+      "One family (Allo) on a fixed rem scale; weight, not colour, carries hierarchy.",
+      "Postbox green marks the single primary action and the current selection; nothing else is green.",
+      "The business card is the signature object and the only lifted surface.",
+      "44px touch targets everywhere; the app is used on phones at events.",
+      "Things you press are capsules; things that hold content are rounded rectangles."
+    ],
+    "rules": [
+      {
+        "name": "The One Green Rule",
+        "body": "If two things on a screen are postbox green, one of them is wrong. Green means \"the thing to do next\" or \"where you are\".",
+        "section": "colors"
+      },
+      {
+        "name": "The Signal Is Not Text Rule",
+        "body": "Signal mustard is a mark, a dot or an edge. Text on a signal wash is ink.",
+        "section": "colors"
+      },
+      {
+        "name": "The Optical Size Rule",
+        "body": "Allo tightens its own spacing as it grows, so headings take no negative letter-spacing beyond the hero's -0.01em.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Roundness Rule",
+        "body": "Allo's roundness axis stays at its default everywhere. Changing `\"ROND\"` per element makes the interface look like two typefaces.",
+        "section": "typography"
+      },
+      {
+        "name": "The Fixed Scale Rule",
+        "body": "Every size in app chrome is one of the eight tokens above. A `text-[1.05rem]` in a diff is a bug.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Lifted Object Rule",
+        "body": "Only the business card leaves the table. Groups are separated by tint, chips by the segment shadow, overlays by the dimmed page; nothing else gets a shadow.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Glass Is Chrome Rule",
+        "body": "Bar material is for bars that content scrolls under. Never put it on a group or a card, and never stack one translucent layer on another.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** use one postbox-green action per view and make every other action gray or ghost.",
+      "**Do** keep every touch target at least 44px (36px only for secondary row actions).",
+      "**Do** confirm destructive actions in an AlertDialog or by typing the username, and offer Undo in a toast when the action is reversible.",
+      "**Do** break long owner-typed text (`overflow-wrap: anywhere`): emails and URLs must never push a phone layout sideways.",
+      "**Do** show a skeleton with the final layout's shape while data loads, never a bare \"Loading…\".",
+      "**Do** say what happened and what to do next in every error, in plain words, without apologising."
+    ],
+    "donts": [
+      "**Don't** put a shadow on anything but the business card and a chip on its track; groups never get a border or a shadow.",
+      "**Don't** use a raw hex value or an arbitrary `text-[..rem]` size in app chrome; add a token first.",
+      "**Don't** put a coloured bar down one side of a rounded box; tint the whole box instead.",
+      "**Don't** add eyebrow labels, all-caps headings or \"→\" arrows on buttons.",
+      "**Don't** use emoji or unicode glyphs as icons; use lucide.",
+      "**Don't** open a modal where an inline control would do; dialogs are for confirmation and the full-screen card.",
+      "**Don't** set signal mustard as text colour."
+    ]
+  }
+}
