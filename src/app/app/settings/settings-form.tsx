@@ -1,44 +1,26 @@
 "use client";
 
-import { DownloadIcon, ExternalLinkIcon } from "lucide-react";
+import { DownloadIcon } from "lucide-react";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { group, groupPad, groupRow } from "@/components/ui/group";
 import { Switch } from "@/components/ui/switch";
-import { newsreader, plexCondensed, syne } from "@/lib/fonts";
-import {
-  TEMPLATE_INFO,
-  TEMPLATE_KEYS,
-  VIEW_KEYS,
-  VIEW_LABELS,
-  type TemplateKey,
-  type ViewKey,
-} from "@/lib/profile/schema";
+import { VIEW_KEYS, VIEW_LABELS, type ViewKey } from "@/lib/profile/schema";
 import { cn } from "@/lib/utils";
 import { changeUsername, deleteAccount, signOut, updateSettings } from "../actions";
 
-/** A taste of each template, set in its own face and colours. */
-const SWATCH: Record<TemplateKey, { bg: string; fg: string; font: string }> = {
-  minimal: { bg: "#F7F8F6", fg: "#1C2229", font: "var(--font-minimal)" },
-  studio: { bg: "#0F3D33", fg: "#EAF0EC", font: "var(--font-studio)" },
-  ledger: { bg: "#FFFFFF", fg: "#16202C", font: "var(--font-ledger)" },
-};
-
 const sectionTitle = "text-lead font-semibold";
-const sectionText = "mt-1 max-w-[40rem] text-small text-slate";
 
 export function SettingsForm(props: {
   host: string;
   username: string;
   email: string;
   canSignOut: boolean;
-  template: TemplateKey;
   defaultView: ViewKey;
   published: boolean;
 }) {
-  const [template, setTemplate] = useState(props.template);
   const [defaultView, setDefaultView] = useState(props.defaultView);
   const [published, setPublished] = useState(props.published);
   const [, start] = useTransition();
@@ -60,58 +42,7 @@ export function SettingsForm(props: {
     });
 
   return (
-    <div className={`mt-8 flex flex-col gap-10 ${newsreader.variable} ${syne.variable} ${plexCondensed.variable}`}>
-      <section aria-labelledby="s-template">
-        <h2 id="s-template" className={sectionTitle}>
-          Template
-        </h2>
-        <p className={sectionText}>Changes how your page looks. Your content stays the same.</p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          {TEMPLATE_KEYS.map((t) => {
-            const s = SWATCH[t];
-            const selected = template === t;
-            return (
-              <button
-                key={t}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => {
-                  if (selected) return;
-                  const before = template;
-                  setTemplate(t);
-                  apply({ template: t }, `Template changed to ${TEMPLATE_INFO[t].name}`, () => setTemplate(before));
-                }}
-                className={`overflow-hidden rounded-xl border-2 bg-card text-left transition-colors ${selected ? "border-postbox" : "border-transparent hover:border-rule-strong"}`}
-              >
-                <div
-                  className="flex h-24 items-end p-3 text-hero leading-none"
-                  style={{ background: s.bg, color: s.fg, fontFamily: s.font }}
-                  aria-hidden
-                >
-                  Aa
-                </div>
-                <div className="p-3">
-                  <p className="font-semibold">
-                    {TEMPLATE_INFO[t].name}
-                    {selected && <span className="font-normal text-postbox">, in use</span>}
-                  </p>
-                  <p className="mt-0.5 text-caption text-slate">{TEMPLATE_INFO[t].blurb}</p>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-        <a
-          href={`/${props.username}`}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-3 inline-flex items-center gap-1.5 text-small font-semibold text-postbox underline"
-        >
-          See your page
-          <ExternalLinkIcon className="size-3.5" aria-hidden />
-        </a>
-      </section>
-
+    <div className="mt-8 flex flex-col gap-10">
       <section aria-labelledby="s-public">
         <h2 id="s-public" className={sectionTitle}>
           Public page

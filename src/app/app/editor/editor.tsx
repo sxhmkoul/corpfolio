@@ -14,13 +14,18 @@ import {
   STATUS_OPTIONS,
   VIEW_KEYS,
   VIEW_LABELS,
+  writingSchema,
   type ProfileData,
+  type TemplateKey,
   type ViewKey,
 } from "@/lib/profile/schema";
 import { visibleProfile } from "@/lib/profile/views";
 import { updateSettings } from "../actions";
 import { LinesField, ListEditor, Select, TagsField, TextArea, TextField, Toggle, newId } from "./fields";
+import { ProjectFields } from "./project-editor";
 import { SetupChecklist } from "./setup-checklist";
+import { SitePanel } from "./site-panel";
+import { WritingFields } from "./writing-editor";
 import { useAutosave, type SaveState } from "./use-autosave";
 
 export function Editor({
@@ -29,8 +34,10 @@ export function Editor({
   host,
   updatedAt,
   published: initiallyPublished,
+  template,
 }: {
   initial: ProfileData;
+  template: TemplateKey;
   username: string;
   host: string;
   updatedAt: string;
@@ -38,6 +45,7 @@ export function Editor({
 }) {
   const [data, setData] = useState(initial);
   const [published, setPublished] = useState(initiallyPublished);
+  const [theme, setTheme] = useState(template);
   const [previewView, setPreviewView] = useState<ViewKey>("recruiter");
   const { state: save, savedAt, retryNow } = useAutosave(data, updatedAt);
   const steps = setupSteps(data, published);
@@ -87,6 +95,19 @@ export function Editor({
         {showChecklist && <SetupChecklist steps={steps} onPublish={publish} />}
 
         <div className="flex flex-col gap-4">
+          <Group
+            id="group-site"
+            title="Your site"
+            hint="Theme, and the order and layout of your sections. Header, introduction and footer are always there."
+          >
+            <SitePanel
+              sections={data.site.sections}
+              onChange={(sections) => set("site", { ...data.site, sections })}
+              theme={theme}
+              onThemeChange={setTheme}
+            />
+          </Group>
+
           <Group
             id="group-basics"
             title="The basics"
@@ -309,7 +330,7 @@ export function Editor({
           <Group
             id="group-projects"
             title="Projects and case studies"
-            hint="Problem, what you did, and the result. Readers open the project closest to their need first."
+            hint="A live site, a GitHub repository or a write-up of private work. Readers open the project closest to their need first."
           >
             <ListEditor
               items={data.projects}
@@ -318,63 +339,23 @@ export function Editor({
               addLabel="Add a project"
               makeItem={() => projectSchema.parse({ id: newId(), kind: "site" })}
               itemTitle={(p) => p.title || "New project"}
-              render={(p, update) => (
-                <>
-                  <TextField label="Title" value={p.title} onChange={(title) => update({ title })} maxLength={100} />
-                  <TextArea
-                    label="The problem"
-                    value={p.problem}
-                    onChange={(problem) => update({ problem })}
-                    maxLength={600}
-                  />
-                  <TextField
-                    label="Your role"
-                    value={p.role}
-                    onChange={(role) => update({ role })}
-                    placeholder="Design lead, with 2 engineers and a PM"
-                    maxLength={200}
-                  />
-                  <TextArea
-                    label="What you did"
-                    value={p.work}
-                    onChange={(work) => update({ work })}
-                    maxLength={1200}
-                    rows={4}
-                  />
-                  <TextField
-                    label="Result"
-                    value={p.outcome}
-                    onChange={(outcome) => update({ outcome })}
-                    placeholder="Failed payments down 38%"
-                    maxLength={300}
-                    hint="A number if you have one."
-                  />
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <TextField
-                      label="Link to more"
-                      value={p.link}
-                      onChange={(link) => update({ link })}
-                      inputMode="url"
-                      maxLength={500}
-                    />
-                    <TextField
-                      label="Image address"
-                      value={p.imageUrl}
-                      onChange={(imageUrl) => update({ imageUrl })}
-                      inputMode="url"
-                      maxLength={500}
-                      hint="Shown in the Studio template."
-                    />
-                  </div>
-                  <TagsField label="Tags" value={p.tags} onChange={(tags) => update({ tags })} max={10} />
-                  <Toggle
-                    label="Confidential (NDA)"
-                    checked={p.confidential}
-                    onChange={(confidential) => update({ confidential })}
-                    hint="Hidden from your public page. Shown only on private links you allow."
-                  />
-                </>
-              )}
+              render={(p, update) => <ProjectFields p={p} update={update} />}
+            />
+          </Group>
+
+          <Group
+            id="group-writing"
+            title="Writing and talks"
+            hint="Articles, talks, videos and podcasts. Each shows as a preview card linking to where it lives."
+          >
+            <ListEditor
+              items={data.writing}
+              onChange={(v) => set("writing", v)}
+              max={12}
+              addLabel="Add a link"
+              makeItem={() => writingSchema.parse({ id: newId() })}
+              itemTitle={(w) => w.title || "New link"}
+              render={(w, update) => <WritingFields w={w} update={update} />}
             />
           </Group>
 
@@ -602,7 +583,7 @@ export function Editor({
             </div>
             <div className="h-[calc(100vh-9rem)] overflow-hidden rounded-xl border bg-card">
               <iframe
-                key={`${previewView}-${savedAt}`}
+                key={`${previewView}-${savedAt}-${theme}`}
                 title={`Preview of your profile, ${VIEW_LABELS[previewView].toLowerCase()}`}
                 src={`/preview?view=${previewView}&v=${encodeURIComponent(savedAt)}`}
                 className="h-[125%] w-[125%] origin-top-left scale-[0.8]"

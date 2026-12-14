@@ -27,6 +27,7 @@ async function ProfileLoader() {
       host={displayHost()}
       updatedAt={profile.updatedAt}
       published={profile.published}
+      template={profile.template}
     />
   );
 }

@@ -175,6 +175,64 @@ test("a new owner sets up, publishes and shares their page", async ({ page, brow
   await expect(page.getByText("Your page is live")).toBeVisible();
 });
 
+/** The section ids of a public site, in order. */
+const sectionOrder = (html: string) => [...html.matchAll(/<section id="([a-z]+)" aria-labelledby/g)].map((m) => m[1]);
+/** Stored-image addresses on a public site. */
+const mediaIn = (html: string) =>
+  new Set([...html.matchAll(/\/media\/[\w-]+\/[\w-]+\.(?:png|jpg|webp)/g)].map((m) => m[0]));
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAABAAAAAKCAIAAAAy3EnLAAAAFElEQVR42mO4efcGSYhhVMPQ1AAASTOY0FOfoNUAAAAASUVORK5CYII=",
+  "base64",
+);
+
+test("the owner reshapes their site from the editor", async ({ page, request }) => {
+  const site = async () => (await request.get(`/${username}`)).text();
+  const saved = () =>
+    expect(page.getByRole("status").filter({ hasText: "All changes saved" }).first()).toBeVisible({ timeout: 10_000 });
+
+  await page.goto("/app/profile");
+  await page.locator("#group-site > summary").click();
+  const panel = page.locator("#group-site");
+  await expect(panel.getByRole("button", { name: "Move Projects and case studies up" })).toBeDisabled();
+
+  // Covers F3: add a section, move it up past Experience, hide Experience.
+  await panel.getByRole("button", { name: "Skills and tools" }).click();
+  await panel.getByRole("button", { name: "Move Skills and tools up" }).click();
+  await panel.getByRole("button", { name: "Move Skills and tools up" }).focus();
+  await page.keyboard.press("Enter");
+  await panel.getByRole("button", { name: "Hide Experience" }).click();
+  await saved();
+  expect(sectionOrder(await site())).toEqual(["projects", "skills", "contact"]);
+
+  // Switching theme changes the public site; the old Settings control is gone.
+  await panel.getByRole("button", { name: /^Ledger/ }).click();
+  await expect(panel.getByRole("button", { name: /^Ledger/ })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => (await site()).includes('data-theme="ledger"')).toBe(true);
+  await page.goto("/app/settings");
+  await expect(page.getByRole("heading", { name: "Template" })).toHaveCount(0);
+
+  // Covers AE3: an uploaded image replaces the live site's screenshot; removing it brings it back.
+  await page.goto("/app/profile");
+  await page.locator("#group-projects > summary").click();
+  const before = mediaIn(await site());
+  expect(before.size).toBe(1);
+  await page.locator("#group-projects input[type=file]").first().setInputFiles({
+    name: "work.png",
+    mimeType: "image/png",
+    buffer: PNG,
+  });
+  await expect(page.locator("#group-projects").getByRole("button", { name: "Remove image" }).first()).toBeVisible();
+  await saved();
+  const withUpload = mediaIn(await site());
+  expect(withUpload.size).toBe(1);
+  expect([...withUpload][0]).not.toBe([...before][0]);
+  await page.locator("#group-projects").getByRole("button", { name: "Remove image" }).first().click();
+  await saved();
+  expect(mediaIn(await site())).toEqual(before);
+  // The removed upload is deleted from the media store when the profile saves.
+  expect((await request.get([...withUpload][0]!)).status()).toBe(404);
+});
+
 test("changing the link keeps the old one forwarding", async ({ page, request }) => {
   const moved = `${username}-new`;
   await page.goto("/app/settings");

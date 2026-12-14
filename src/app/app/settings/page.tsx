@@ -29,7 +29,6 @@ async function Settings() {
       username={p.username}
       email={user.email}
       canSignOut={isSupabaseConfigured()}
-      template={p.template}
       defaultView={p.defaultView}
       published={p.published}
     />

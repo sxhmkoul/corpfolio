@@ -190,6 +190,28 @@ describe("project tiles", () => {
     for (const t of ["Bank migration", "Old core", "Moved it", "No downtime"]) expect(shared).toContain(t);
   });
 
+  it("shows a confidential write-up's extra images only on links that allow it (R16)", () => {
+    const d = withSite(
+      profileDataSchema.parse({
+        projects: [
+          {
+            id: "w",
+            kind: "writeup",
+            title: "Bank migration",
+            work: "Moved it",
+            confidential: true,
+            images: ["u/screenone01.png", "u/screentwo02.png"],
+          },
+        ],
+      }),
+      [["projects", "stack"]],
+    );
+    expect(render(d)).not.toContain("screenone01");
+    const shared = render(d, "minimal", { showConfidential: true });
+    expect(shared).toContain("/media/u/screenone01.png");
+    expect(shared).toContain("/media/u/screentwo02.png");
+  });
+
   it("renders a writing item with no captured image as a readable card", () => {
     const d = withSite(
       profileDataSchema.parse({ writing: [{ id: "w", url: "https://blog.example/post", title: "On ledgers" }] }),
