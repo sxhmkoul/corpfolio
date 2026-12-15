@@ -22,7 +22,9 @@ import {
 import { capturableUrl, capturer, githubRepo } from "@/lib/capture";
 import { MAX_PDF_BYTES, extractProfile, importAvailable, importRefusal, mergeImport } from "@/lib/import";
 import { media } from "@/lib/media";
-import { MAX_IMAGE_BYTES, retireMedia, validateImage } from "@/lib/media/validate";
+import { MAX_IMAGE_BYTES, validateImage } from "@/lib/media/validate";
+import type { CssDiagnostic } from "@/lib/custom-css/sanitise";
+import { contentSave, cssSave } from "@/lib/profile/save";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { store } from "@/lib/store";
 import { UsernameTakenError } from "@/lib/store/types";
@@ -86,14 +88,11 @@ export async function saveProfile(input: unknown): Promise<ActionResult<{ update
     const issue = parsed.error.issues[0]!;
     return fail(`Couldn't save: ${issue.path.join(" › ")}: ${issue.message}`);
   }
-  // Images the save drops are kept aside for a day, so Undo or an editor tab opened earlier can
-  // bring them back; ones kept aside longer are deleted once the save is stored.
-  const { retired, expired } = retireMedia(profile.data, parsed.data, user.id);
-  // The card's look is edited on the Card screen. Keep the stored one, so an editor tab opened
-  // earlier can't put back an old look when it saves.
-  const saved = await store.updateProfile(user.id, {
-    data: { ...parsed.data, card: profile.data.card, retiredMedia: retired },
-  });
+  // The card, site design and custom CSS have their own saves and are kept as stored. Images the save
+  // drops are kept aside for a day, so Undo or an editor tab opened earlier can bring them back; ones
+  // kept aside longer are deleted once the save is stored.
+  const { data, expired } = contentSave(profile.data, parsed.data, user.id);
+  const saved = await store.updateProfile(user.id, { data });
   updateTag(profileTag(profile.username));
   await media.remove(expired).catch(() => undefined);
   return ok({ updatedAt: saved.updatedAt });
@@ -321,6 +320,27 @@ export async function saveCardStyle(input: unknown): Promise<ActionResult> {
   // The card is the public link preview, so its address and image change with it.
   updateTag(profileTag(profile.username));
   return ok(undefined);
+}
+
+const customCssInput = z.object({ source: z.string(), enabled: z.boolean() });
+
+/**
+ * Checks and stores the owner's custom CSS. Returns what will be served and what was dropped; a sheet the
+ * checker refuses saves nothing, and the last saved one stays live.
+ */
+export async function saveCustomCss(
+  input: unknown,
+): Promise<ActionResult<{ css: string; diagnostics: CssDiagnostic[]; enabled: boolean }>> {
+  const { user, profile } = await ownProfile();
+  const parsed = customCssInput.safeParse(input);
+  if (!parsed.success) return fail("That CSS couldn't be read.");
+  const r = cssSave(profile.data, parsed.data, user.id);
+  if (!r.ok) return fail(r.reason);
+  await store.updateProfile(user.id, { data: r.data });
+  updateTag(profileTag(profile.username));
+  await media.remove(r.expired).catch(() => undefined);
+  const c = r.data.customCss;
+  return ok({ css: c.css, diagnostics: c.diagnostics, enabled: c.enabled });
 }
 
 const settingsSchema = z.object({

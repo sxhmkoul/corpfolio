@@ -293,4 +293,40 @@ describe("project tiles", () => {
       expect(sectionOrder(render(withSite(sampleProfile, [["skills"], ["projects"]])))).toEqual(["skills", "projects"]);
     });
   });
+
+  describe("owner CSS", () => {
+    it("renders it inside the owner layer and scope", () => {
+      const html = renderToStaticMarkup(
+        <Site theme="minimal" {...ctx(sampleProfile)} ownerCss={"a {\n  color: red;\n}"} />,
+      );
+      expect(html).toContain(
+        '<style data-owner-css="">@layer owner { @scope ([data-site-root]) to ([data-part="card"]) {',
+      );
+      expect(html).toContain("color: red");
+    });
+
+    it("can never close its style element, even if unsanitised text reached it", () => {
+      const html = renderToStaticMarkup(
+        <Site
+          theme="minimal"
+          {...ctx(sampleProfile)}
+          ownerCss={'a::after { content: "</style><script>x()</script>" }'}
+        />,
+      );
+      expect(html).not.toContain("</style><script>");
+    });
+
+    it("renders no owner style without CSS", () => {
+      expect(render(sampleProfile)).not.toContain("data-owner-css");
+    });
+
+    it("shows a notice with the styled address when viewed without custom CSS (AE5)", () => {
+      const html = renderToStaticMarkup(
+        <Site theme="minimal" {...ctx(sampleProfile)} cssOffHref="/ananya?view=client" />,
+      );
+      expect(html).toContain("Showing without this owner&#x27;s custom styling");
+      expect(html).toContain('href="/ananya?view=client"');
+      expect(html.indexOf("custom styling")).toBeLessThan(html.indexOf("data-site-root"));
+    });
+  });
 });

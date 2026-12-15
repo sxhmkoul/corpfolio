@@ -11,6 +11,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { StatusPage } from "@/components/status-page";
 import { siteCard } from "@/components/site/card";
+import { ownerCssFor, styledHref, wantsCssOff } from "@/lib/custom-css/serve";
 import { Site } from "@/components/site/site";
 import { buttonVariants } from "@/components/ui/button";
 import { resolveShareLink } from "@/lib/profile/public";
@@ -49,7 +50,7 @@ export default function SharedProfilePage(props: PageProps<"/[username]/s/[token
   );
 }
 
-async function SharedProfile({ params }: PageProps<"/[username]/s/[token]">) {
+async function SharedProfile({ params, searchParams }: PageProps<"/[username]/s/[token]">) {
   await connection();
   const { username, token } = await params;
   const result = await resolveShareLink(username, token);
@@ -85,6 +86,8 @@ async function SharedProfile({ params }: PageProps<"/[username]/s/[token]">) {
   }
 
   const visible = visibleProfile(profile.data, link.view, { showConfidential: link.showConfidential });
+  const query = await searchParams;
+  const cssOff = wantsCssOff(query);
   return (
     <Site
       theme={profile.template}
@@ -97,6 +100,8 @@ async function SharedProfile({ params }: PageProps<"/[username]/s/[token]">) {
         vcf: `/${profile.username}/contact.vcf?t=${link.token}`,
       }}
       recipientNote="Shared with you privately. The sender can see that this link was opened, but not who you are."
+      ownerCss={ownerCssFor(profile.data, { cssOff })}
+      cssOffHref={cssOff ? styledHref(`/${profile.username}/s/${link.token}`, query) : undefined}
     />
   );
 }

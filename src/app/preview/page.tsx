@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { siteCard } from "@/components/site/card";
 import { Site } from "@/components/site/site";
 import { siteUrl } from "@/lib/config";
+import { ownerCssFor, styledHref, wantsCssOff } from "@/lib/custom-css/serve";
 import { requireUser } from "@/lib/auth";
 import { VIEW_KEYS, type ViewKey } from "@/lib/profile/schema";
 import { visibleProfile } from "@/lib/profile/views";
@@ -25,7 +26,9 @@ async function Preview({ searchParams }: PageProps<"/preview">) {
   const p = await store.getProfileByUser(user.id);
   if (!p) return <p className="p-8">Create your profile first.</p>;
 
-  const requested = (await searchParams).view as ViewKey | undefined;
+  const query = await searchParams;
+  const requested = query.view as ViewKey | undefined;
+  const cssOff = wantsCssOff(query);
   const view = requested && VIEW_KEYS.includes(requested) ? requested : p.defaultView;
 
   const profile = visibleProfile(p.data, view);
@@ -37,6 +40,8 @@ async function Preview({ searchParams }: PageProps<"/preview">) {
       updatedAt={p.updatedAt}
       links={{ pdf: `/app/resume.pdf?view=${view}`, vcf: `/app/contact.vcf` }}
       card={await siteCard(profile.data, p.username, `${siteUrl()}/${p.username}`)}
+      ownerCss={ownerCssFor(p.data, { cssOff })}
+      cssOffHref={cssOff ? styledHref("/preview", query) : undefined}
     />
   );
 }

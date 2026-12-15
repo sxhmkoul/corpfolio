@@ -2,6 +2,7 @@ import "server-only";
 import { transform, type Visitor } from "lightningcss";
 import { MEDIA_BASE, mediaUrl } from "@/lib/media/url";
 import { isMediaKey, mediaFolder } from "@/lib/media/validate";
+import { SANITISER_VERSION } from "./serve";
 
 /**
  * Turns an owner's CSS into CSS that is safe to serve on their site, and says what it dropped and why.
@@ -13,8 +14,6 @@ import { isMediaKey, mediaFolder } from "@/lib/media/validate";
  */
 
 export const MAX_CSS_BYTES = 16 * 1024;
-/** Bump when the rules change: a sheet saved under another version is not served until it is saved again. */
-export const SANITISER_VERSION = 1;
 
 export type CssDiagnostic = { line: number; item: string; reason: string };
 export type SanitiseResult =

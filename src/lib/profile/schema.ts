@@ -379,6 +379,31 @@ export const designSchema = z
   .prefault({});
 export type SiteDesign = z.infer<typeof designSchema>;
 
+/**
+ * The owner's custom CSS. `source` is what they typed; `css` is the sanitiser's output, the only thing ever
+ * served, and only while `version` matches the current sanitiser. Written only by the server's CSS save.
+ */
+export const customCssSchema = z
+  .object({
+    source: z
+      .string()
+      .max(16 * 1024)
+      .default(""),
+    css: z
+      .string()
+      .max(64 * 1024)
+      .default(""),
+    images: z.array(text(200)).max(50).default([]),
+    diagnostics: z
+      .array(z.object({ line: z.number().int().min(0), item: text(200), reason: text(200) }))
+      .max(200)
+      .default([]),
+    version: z.number().int().min(0).default(0),
+    enabled: z.boolean().default(false),
+  })
+  .prefault({});
+export type CustomCss = z.infer<typeof customCssSchema>;
+
 const profileDataObject = z.object({
   basics: z
     .object({
@@ -408,6 +433,7 @@ const profileDataObject = z.object({
   card: cardStyleSchema,
   site: siteSchema,
   design: designSchema,
+  customCss: customCssSchema,
   /**
    * Where a new owner is in setup: import a PDF, then add work, then the editor. Profiles made
    * before setup existed, and every finished one, are "done".

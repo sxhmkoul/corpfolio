@@ -14,6 +14,11 @@ export function siteUrl() {
   return (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 }
 
+/** The operator's switch: CORPFOLIO_CUSTOM_CSS=off stops every site serving its owner's custom CSS. */
+export function customCssAllowed() {
+  return process.env.CORPFOLIO_CUSTOM_CSS !== "off";
+}
+
 /** The domain shown in links, e.g. "corpfolio.app". */
 export function displayHost() {
   return siteUrl().replace(/^https?:\/\//, "");

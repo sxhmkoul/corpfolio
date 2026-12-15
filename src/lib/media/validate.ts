@@ -53,6 +53,8 @@ export function mediaKeysIn(data: ProfileData): string[] {
   const keys = [
     ...data.projects.flatMap((p) => [p.imageKey, p.shotKey, ...p.images]),
     ...data.writing.map((w) => w.imageKey),
+    // Images the owner's custom CSS names stay in use while it names them.
+    ...data.customCss.images,
   ];
   return [...new Set(keys.filter(isMediaKey))];
 }

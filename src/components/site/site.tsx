@@ -5,6 +5,7 @@ import { SECTIONS } from "./registry";
 import { SiteFooter } from "./sections/footer";
 import { SiteHeader } from "./sections/header";
 import { Hero } from "./sections/hero";
+import { OwnerStyle } from "./owner-style";
 import { siteFontClasses } from "./site-fonts";
 import { resolveTheme } from "./themes";
 import type { SiteContext } from "./types";
@@ -15,7 +16,18 @@ import { display } from "./ui";
  * chosen layout, and the footer, all in one theme. Used by the public address, private links, the
  * owner's preview and the example pages.
  */
-export function Site({ theme, ...rest }: SiteContext & { theme: TemplateKey }) {
+export function Site({
+  theme,
+  ownerCss = null,
+  cssOffHref,
+  ...rest
+}: SiteContext & {
+  theme: TemplateKey;
+  /** The owner's sanitised CSS, or null when the page should not serve it. */
+  ownerCss?: string | null;
+  /** Set when the page is viewed with ?css=off: the address of the styled page. */
+  cssOffHref?: string;
+}) {
   const t = resolveTheme(theme, rest.profile.data.design);
   // The card's hint line takes its colour from the resolved theme, not a variable, so owner CSS can't restyle it.
   const ctx = { ...rest, cardCaption: (t.vars as Record<string, string>)["--site-muted"] };
@@ -26,6 +38,14 @@ export function Site({ theme, ...rest }: SiteContext & { theme: TemplateKey }) {
       {ctx.recipientNote && (
         <p className="border-b border-(--site-rule) px-5 py-3 text-center font-(family-name:--site-body) text-[0.95rem] text-(--site-muted)">
           {ctx.recipientNote}
+        </p>
+      )}
+      {cssOffHref && (
+        <p className="border-b border-(--site-rule) px-5 py-3 text-center font-(family-name:--site-body) text-[0.95rem] text-(--site-muted)">
+          Showing without this owner&apos;s custom styling.{" "}
+          <a href={cssOffHref} className="text-(--site-link) underline underline-offset-[0.2em]">
+            See the styled page
+          </a>
         </p>
       )}
       {/* Shield: contains whatever owner CSS draws, including fixed-position elements, inside the site. */}
@@ -67,6 +87,7 @@ export function Site({ theme, ...rest }: SiteContext & { theme: TemplateKey }) {
           </div>
           <SiteFooter ctx={ctx} />
         </div>
+        {ownerCss && <OwnerStyle css={ownerCss} />}
       </div>
     </div>
   );

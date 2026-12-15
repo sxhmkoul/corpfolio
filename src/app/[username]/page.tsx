@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { siteCard } from "@/components/site/card";
 import { Site } from "@/components/site/site";
 import { siteUrl } from "@/lib/config";
+import { ownerCssFor, styledHref, wantsCssOff } from "@/lib/custom-css/serve";
 import { CARD_IMAGE_SIZE, cardFront, cardVersion } from "@/lib/og/card-image";
 import { getPublishedProfile } from "@/lib/profile/public";
 import { VIEW_KEYS, type ViewKey } from "@/lib/profile/schema";
@@ -43,7 +44,9 @@ async function PublicProfile({ params, searchParams }: PageProps<"/[username]">)
   const p = await getPublishedProfile(username);
   if (!p) notFound();
 
-  const requested = (await searchParams).view;
+  const query = await searchParams;
+  const requested = query.view;
+  const cssOff = wantsCssOff(query);
   const view: ViewKey = VIEW_KEYS.includes(requested as ViewKey) ? (requested as ViewKey) : p.defaultView;
 
   const profile = visibleProfile(p.data, view);
@@ -55,6 +58,8 @@ async function PublicProfile({ params, searchParams }: PageProps<"/[username]">)
       updatedAt={p.updatedAt}
       links={{ pdf: `/${p.username}/resume.pdf?view=${view}`, vcf: `/${p.username}/contact.vcf` }}
       card={await siteCard(profile.data, p.username, `${siteUrl()}/${p.username}`)}
+      ownerCss={ownerCssFor(p.data, { cssOff })}
+      cssOffHref={cssOff ? styledHref(`/${p.username}`, query) : undefined}
     />
   );
 }
