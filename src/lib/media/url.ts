@@ -5,7 +5,10 @@
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
 
+/** Where stored images are served from; a key appended to it is the image's address. */
+export const MEDIA_BASE = url && key ? `${url}/storage/v1/object/public/media/` : "/media/";
+
 export function mediaUrl(mediaKey: string): string {
   if (!mediaKey) return "";
-  return url && key ? `${url}/storage/v1/object/public/media/${mediaKey}` : `/media/${mediaKey}`;
+  return `${MEDIA_BASE}${mediaKey}`;
 }
