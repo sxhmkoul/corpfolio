@@ -64,6 +64,22 @@ describe("Site", () => {
     },
   );
 
+  it("applies the owner's colour, corner and spacing changes on top of the theme", () => {
+    const plain = render(sampleProfile, "minimal");
+    const changed = render(
+      profileDataSchema.parse({
+        ...sampleProfile,
+        design: { colors: { bg: "#0b1f3a", ink: "#f5f5f0" }, corners: "soft", density: "compact" },
+      }),
+      "minimal",
+    );
+    expect(plain).toContain("--site-bg:#f7f8f6");
+    expect(plain).toContain("--site-radius:0;");
+    expect(changed).toContain("--site-bg:#0b1f3a");
+    expect(changed).toContain("--site-radius:0.5rem");
+    expect(changed).toContain("--site-section-y:2.5rem");
+  });
+
   it("puts the sections in the owner's order", () => {
     const d = withSite(sampleProfile, [["skills"], ["experience"], ["projects"], ["contact"]]);
     expect(sectionOrder(render(d))).toEqual(["skills", "experience", "projects", "contact"]);

@@ -23,7 +23,7 @@ export function contrast(a: string, b: string) {
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const toGamma = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
 
-function hexToOklab(hex: string): [number, number, number] {
+export function hexToOklab(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16);
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => toLinear(v / 255)) as [
     number,
@@ -40,7 +40,7 @@ function hexToOklab(hex: string): [number, number, number] {
   ];
 }
 
-function oklabToHex([L, A, B]: [number, number, number]): string {
+export function oklabToHex([L, A, B]: [number, number, number]): string {
   const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
   const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
   const s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;

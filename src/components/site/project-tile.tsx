@@ -34,7 +34,12 @@ export function ProjectPicture({ p, className }: { p: Project; className?: strin
   const img = tileImage(p);
   if (!img) return null;
   return (
-    <div className={cn("overflow-hidden border border-(--site-rule) bg-(--site-surface)", className)}>
+    <div
+      className={cn(
+        "overflow-hidden rounded-(--site-radius) border border-(--site-rule) bg-(--site-surface)",
+        className,
+      )}
+    >
       <ProjectImage
         src={img.src}
         alt={img.source === "screenshot" ? `Screenshot of ${p.title}` : p.title}
@@ -115,7 +120,10 @@ export function WriteupImages({ p }: { p: Project }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       {p.images.map((key) => (
-        <div key={key} className="aspect-[4/3] overflow-hidden border border-(--site-rule) bg-(--site-surface)">
+        <div
+          key={key}
+          className="aspect-[4/3] overflow-hidden rounded-(--site-radius) border border-(--site-rule) bg-(--site-surface)"
+        >
           <ProjectImage src={mediaUrl(key)} alt={`From ${p.title}`} fallback={null} />
         </div>
       ))}
@@ -150,7 +158,7 @@ export function ProjectTile({ p }: { p: Project }) {
   );
   if (!hasPicture) {
     return (
-      <article className="flex min-h-56 flex-col justify-between gap-6 border border-(--site-rule) bg-(--site-surface) p-6 sm:p-8">
+      <article className="flex min-h-56 flex-col justify-between gap-6 rounded-(--site-radius) border border-(--site-rule) bg-(--site-surface) p-6 sm:p-8">
         {body}
       </article>
     );

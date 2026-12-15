@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
+import { contrast, hexToOklab, mixOklab, oklabToHex } from "@/lib/card-look";
 import { newsreader, plexCondensed, syne } from "@/lib/fonts";
-import type { TemplateKey } from "@/lib/profile/schema";
+import type { HeadingWeight, SiteDesign, TemplateKey } from "@/lib/profile/schema";
 
 /**
  * A theme is a set of CSS variables on the site root: colours, faces and the hero's type. Section
@@ -76,3 +77,97 @@ export const THEMES: Record<TemplateKey, Theme> = {
     }),
   },
 };
+
+/** Text needs 4.5:1 against the background; an accent used for buttons and rules needs 3:1. */
+const TEXT_CONTRAST = 4.5;
+const ACCENT_CONTRAST = 3;
+
+const HEADING_WEIGHT_VALUES: Record<HeadingWeight, string> = { regular: "400", bold: "700", heavy: "800" };
+
+/** Corner and spacing variables. Square and airy are the starter themes' own look. */
+const SHAPE = {
+  corners: { square: { "--site-radius": "0" }, soft: { "--site-radius": "0.5rem" } },
+  density: {
+    airy: { "--site-section-y": "4rem", "--site-heading-gap": "2.5rem" },
+    compact: { "--site-section-y": "2.5rem", "--site-heading-gap": "1.5rem" },
+  },
+} as const;
+
+/** `color` with its OKLab lightness moved the least distance that reaches `target` contrast against `bg`. Hue is kept. */
+export function fixColor(bg: string, color: string, target: number): string {
+  if (contrast(bg, color) >= target) return color;
+  const [L, A, B] = hexToOklab(color);
+  for (let step = 0.005; step <= 1; step += 0.005) {
+    for (const next of [L - step, L + step]) {
+      if (next < 0 || next > 1) continue;
+      const hex = oklabToHex([next, A, B]);
+      if (contrast(bg, hex) >= target) return hex;
+    }
+  }
+  return contrast(bg, "#000000") >= contrast(bg, "#ffffff") ? "#000000" : "#ffffff";
+}
+
+export type ContrastIssue = { part: "ink" | "accent"; message: string; ratio: number };
+
+/** The hard-to-read pairs in a set of site colours, in the order the editor shows them. Never blocks a save. */
+export function contrastIssues(c: { bg: string; ink: string; accent: string }): ContrastIssue[] {
+  const issues: ContrastIssue[] = [];
+  const ink = contrast(c.bg, c.ink);
+  if (ink < TEXT_CONTRAST) issues.push({ part: "ink", message: "Text is hard to read on this background", ratio: ink });
+  const accent = contrast(c.bg, c.accent);
+  if (accent < ACCENT_CONTRAST)
+    issues.push({ part: "accent", message: "The accent is hard to see on this background", ratio: accent });
+  return issues;
+}
+
+/** Muted text: a mix of text into background, pulled back toward the text colour until it still reads at 4.5:1. */
+function mutedFor(bg: string, ink: string) {
+  for (let p = 0.7; p <= 1; p += 0.02) {
+    const m = mixOklab(ink, p, bg);
+    if (contrast(m, bg) >= TEXT_CONTRAST) return m;
+  }
+  return ink;
+}
+
+function onAccentFor(accent: string, bg: string, ink: string) {
+  const pick = [bg, ink].find((c) => contrast(c, accent) >= TEXT_CONTRAST);
+  if (pick) return pick;
+  return contrast(accent, "#0a0a0a") >= contrast(accent, "#ffffff") ? "#0a0a0a" : "#ffffff";
+}
+
+/**
+ * A starter theme with the owner's changes applied: the full set of site variables plus the font class.
+ * The editor's swatches, its live preview and the site itself all call this, so they cannot disagree.
+ */
+export function resolveTheme(template: TemplateKey, design: SiteDesign): Theme {
+  const base = THEMES[template] ?? THEMES.minimal;
+  const theme = base.vars as Record<string, string>;
+  const out: Record<string, string> = {
+    ...theme,
+    ...SHAPE.corners[design.corners],
+    ...SHAPE.density[design.density],
+  };
+  if (design.headingWeight) out["--site-display-weight"] = HEADING_WEIGHT_VALUES[design.headingWeight];
+
+  const { bg: bgSet, ink: inkSet, accent: accentSet } = design.colors;
+  if (bgSet || inkSet || accentSet) {
+    const bg = bgSet ?? theme["--site-bg"]!;
+    const ink = inkSet ?? theme["--site-ink"]!;
+    // Every starter theme uses its text colour as the accent; keep that pairing when only text changes.
+    const accent = accentSet ?? (theme["--site-accent"] === theme["--site-ink"] ? ink : theme["--site-accent"]!);
+    Object.assign(out, {
+      "--site-accent": accent,
+      "--site-on-accent": onAccentFor(accent, bg, ink),
+      "--site-link": contrast(accent, bg) >= TEXT_CONTRAST ? accent : ink,
+    });
+    if (bgSet || inkSet)
+      Object.assign(out, {
+        "--site-bg": bg,
+        "--site-ink": ink,
+        "--site-muted": mutedFor(bg, ink),
+        "--site-rule": mixOklab(ink, 0.16, bg),
+        "--site-surface": mixOklab(ink, 0.06, bg),
+      });
+  }
+  return { fonts: base.fonts, vars: out as CSSProperties };
+}

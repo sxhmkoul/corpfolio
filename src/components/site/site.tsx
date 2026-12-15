@@ -5,7 +5,7 @@ import { SECTIONS } from "./registry";
 import { SiteFooter } from "./sections/footer";
 import { SiteHeader } from "./sections/header";
 import { Hero } from "./sections/hero";
-import { THEMES } from "./themes";
+import { resolveTheme } from "./themes";
 import type { SiteContext } from "./types";
 import { display, muted } from "./ui";
 
@@ -15,7 +15,7 @@ import { display, muted } from "./ui";
  * owner's preview and the example pages.
  */
 export function Site({ theme, ...ctx }: SiteContext & { theme: TemplateKey }) {
-  const t = THEMES[theme] ?? THEMES.minimal;
+  const t = resolveTheme(theme, ctx.profile.data.design);
   const layouts = new Map(ctx.profile.data.site.sections.map((s) => [s.key, s.layout as string]));
   return (
     <div
@@ -31,7 +31,9 @@ export function Site({ theme, ...ctx }: SiteContext & { theme: TemplateKey }) {
       <SiteHeader ctx={ctx} />
       <div className="mx-auto max-w-(--site-max) px-5 sm:px-8">
         {ctx.recipientNote && (
-          <p className={`mt-6 border border-(--site-rule) px-4 py-3 text-[0.95rem] ${muted}`}>{ctx.recipientNote}</p>
+          <p className={`mt-6 rounded-(--site-radius) border border-(--site-rule) px-4 py-3 text-[0.95rem] ${muted}`}>
+            {ctx.recipientNote}
+          </p>
         )}
         <Hero ctx={ctx} />
         {ctx.profile.sections.map((key) => {
@@ -43,11 +45,11 @@ export function Site({ theme, ...ctx }: SiteContext & { theme: TemplateKey }) {
               id={key}
               aria-labelledby={`h-${key}`}
               data-layout={layout}
-              className="scroll-mt-6 border-t border-(--site-rule) py-16 sm:py-24"
+              className="scroll-mt-6 border-t border-(--site-rule) py-(--site-section-y) sm:py-[calc(var(--site-section-y)*1.5)]"
             >
               <h2
                 id={`h-${key}`}
-                className={`${display} mb-10 text-[clamp(1.6rem,3vw,2.25rem)] leading-tight sm:mb-14`}
+                className={`${display} mb-(--site-heading-gap) text-[clamp(1.6rem,3vw,2.25rem)] leading-tight sm:mb-[calc(var(--site-heading-gap)*1.4)]`}
               >
                 {SITE_HEADINGS[key]}
               </h2>

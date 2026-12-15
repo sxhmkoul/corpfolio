@@ -343,6 +343,42 @@ export const cardStyleSchema = z
   .prefault({});
 export type CardStyle = z.infer<typeof cardStyleSchema>;
 
+/** A strict #rrggbb colour. Theme colours go into a style attribute, so nothing looser is accepted. */
+const hexColor = z
+  .string()
+  .regex(/^#[0-9a-f]{6}$/i, "Pick a colour")
+  .transform((c) => c.toLowerCase());
+
+/** The curated font pairings a site can use instead of its theme's own face. Faces live in the site's font modules. */
+export const FONT_PAIRING_KEYS = [
+  "newsreader-inter",
+  "dm-serif",
+  "instrument",
+  "space-grotesk",
+  "barlow-condensed",
+  "plex-mono",
+] as const;
+export type FontPairingKey = (typeof FONT_PAIRING_KEYS)[number];
+export const DESIGN_CORNERS = ["square", "soft"] as const;
+export const DESIGN_DENSITIES = ["airy", "compact"] as const;
+export const HEADING_WEIGHTS = ["regular", "bold", "heavy"] as const;
+export type HeadingWeight = (typeof HEADING_WEIGHTS)[number];
+
+/**
+ * The owner's changes to their starter theme. Empty means "the theme as it is". Colours and font are
+ * cleared when the owner picks another starter theme; corners, density and heading weight carry over.
+ */
+export const designSchema = z
+  .object({
+    colors: z.object({ bg: hexColor.optional(), ink: hexColor.optional(), accent: hexColor.optional() }).prefault({}),
+    font: z.enum(FONT_PAIRING_KEYS).optional(),
+    corners: z.enum(DESIGN_CORNERS).default("square"),
+    density: z.enum(DESIGN_DENSITIES).default("airy"),
+    headingWeight: z.enum(HEADING_WEIGHTS).optional(),
+  })
+  .prefault({});
+export type SiteDesign = z.infer<typeof designSchema>;
+
 const profileDataObject = z.object({
   basics: z
     .object({
@@ -371,6 +407,7 @@ const profileDataObject = z.object({
   writing: z.array(writingSchema).max(12).default([]),
   card: cardStyleSchema,
   site: siteSchema,
+  design: designSchema,
   /**
    * Where a new owner is in setup: import a PDF, then add work, then the editor. Profiles made
    * before setup existed, and every finished one, are "done".

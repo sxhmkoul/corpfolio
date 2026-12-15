@@ -16,7 +16,11 @@ export function Hero({ ctx }: { ctx: SiteContext }) {
   ].filter((c) => c !== null);
 
   return (
-    <section id="top" aria-label="Introduction" className="pt-14 pb-16 sm:pt-24 sm:pb-24">
+    <section
+      id="top"
+      aria-label="Introduction"
+      className="pt-[calc(var(--site-section-y)*0.875)] pb-(--site-section-y) sm:py-[calc(var(--site-section-y)*1.5)]"
+    >
       <h1
         className={`${display} max-w-[18ch] text-(length:--site-hero-size) leading-(--site-hero-leading) text-balance`}
       >

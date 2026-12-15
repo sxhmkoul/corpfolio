@@ -15,7 +15,7 @@ export function SiteButton({ className, primary, ...props }: ComponentProps<"a">
     <a
       {...props}
       className={cn(
-        "inline-flex min-h-11 items-center justify-center px-5 text-[0.95rem] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--site-ink)",
+        "inline-flex min-h-11 items-center justify-center rounded-(--site-radius) px-5 text-[0.95rem] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--site-ink)",
         primary
           ? "bg-(--site-accent) text-(--site-on-accent) hover:opacity-90"
           : "border border-(--site-ink)/35 hover:border-(--site-ink)",
@@ -27,5 +27,9 @@ export function SiteButton({ className, primary, ...props }: ComponentProps<"a">
 
 /** A tag or language, as a plain bordered label. */
 export function Tag({ children }: { children: React.ReactNode }) {
-  return <span className="border border-(--site-rule) px-2 py-0.5 text-[0.85rem] text-(--site-muted)">{children}</span>;
+  return (
+    <span className="rounded-(--site-radius) border border-(--site-rule) px-2 py-0.5 text-[0.85rem] text-(--site-muted)">
+      {children}
+    </span>
+  );
 }

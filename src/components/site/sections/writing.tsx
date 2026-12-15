@@ -52,7 +52,7 @@ export function Writing({ ctx, layout }: SectionProps) {
           <li key={w.id} className="flex">
             {w.imageKey ? (
               <a href={safeUrl(w.url)!} rel="noopener noreferrer" className="group flex w-full flex-col gap-3">
-                <span className="block aspect-[1.91/1] overflow-hidden border border-(--site-rule) bg-(--site-surface)">
+                <span className="block aspect-[1.91/1] overflow-hidden rounded-(--site-radius) border border-(--site-rule) bg-(--site-surface)">
                   <ProjectImage src={mediaUrl(w.imageKey)} alt="" fallback={null} />
                 </span>
                 {text}
@@ -61,7 +61,7 @@ export function Writing({ ctx, layout }: SectionProps) {
               <a
                 href={safeUrl(w.url)!}
                 rel="noopener noreferrer"
-                className="group flex w-full flex-col gap-3 border border-(--site-rule) bg-(--site-surface) p-6 transition-colors hover:border-(--site-muted)"
+                className="group flex w-full flex-col gap-3 rounded-(--site-radius) border border-(--site-rule) bg-(--site-surface) p-6 transition-colors hover:border-(--site-muted)"
               >
                 {text}
               </a>
