@@ -21,7 +21,7 @@ export function ProjectImage({
   const [failed, setFailed] = useState(false);
   if (failed) return <>{fallback}</>;
   return (
-    // Stored images and older pasted addresses on any host: next/image would need every host allow-listed.
+    // Stored images, served from /media or Supabase Storage; next/image would only add another hop.
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={src}

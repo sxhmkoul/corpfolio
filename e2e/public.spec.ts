@@ -72,3 +72,14 @@ test("security headers are sent", async ({ request }) => {
   expect(h["content-security-policy"]).toContain("frame-ancestors 'self'");
   expect(h["x-powered-by"]).toBeUndefined();
 });
+
+test("every page lets images, fonts and styles load only from Corpfolio", async ({ request }) => {
+  for (const path of ["/", "/demo/minimal"]) {
+    const policy = (await request.get(path)).headers()["content-security-policy"] ?? "";
+    expect(policy).toContain("img-src 'self' data: blob:");
+    expect(policy).toContain("font-src 'self'");
+    expect(policy).toContain("style-src 'self' 'unsafe-inline'");
+    // One policy header, not two merged with a comma.
+    expect(policy).not.toContain(",");
+  }
+});

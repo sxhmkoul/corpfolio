@@ -160,9 +160,13 @@ describe("project tiles", () => {
     expect(tileImage(p)).toMatchObject({ source: "screenshot" });
   });
 
-  it("keeps an image address pasted before uploads existed", () => {
-    expect(tileImage(project({ imageUrl: "https://img.example/a.png" }))).toMatchObject({ source: "pasted" });
-    expect(tileImage(project({ imageUrl: "javascript:alert(1)" }))).toBeNull();
+  it("no longer shows an image address pasted before uploads existed (the policy blocks other hosts)", () => {
+    expect(tileImage(project({ imageUrl: "https://img.example/a.png" }))).toBeNull();
+    expect(
+      render(
+        withSite({ ...sampleProfile, projects: [project({ imageUrl: "https://img.example/a.png" })] }, [["projects"]]),
+      ),
+    ).not.toContain("img.example");
   });
 
   it("draws a repository's description and languages on its title panel", () => {

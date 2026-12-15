@@ -93,9 +93,12 @@ export function ProjectFields({ p, update }: { p: Project; update: ItemUpdate<Pr
       />
       {p.imageUrl && (
         <div className="flex flex-wrap items-center gap-3 text-caption text-slate">
-          <span>Image from an address you pasted earlier, used when there&apos;s no image of your own.</span>
+          <span>
+            The image from the address you pasted earlier no longer shows on your site. Upload it above to show it
+            again.
+          </span>
           <Button variant="ghost" size="sm" onClick={() => update({ imageUrl: "" })}>
-            Stop using it
+            Remove the address
           </Button>
         </div>
       )}
