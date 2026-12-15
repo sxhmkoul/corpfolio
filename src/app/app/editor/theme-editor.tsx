@@ -43,16 +43,7 @@ function swatch(template: TemplateKey) {
  * Switching theme, resetting and Undo cancel any colour change still waiting to be sent, so a late save can't
  * put back what they cleared. A failed save returns the controls to the last look the server confirmed.
  */
-export function ThemeEditor({
-  look,
-  onLook,
-  onSaved,
-}: {
-  look: SiteLook;
-  onLook: (look: SiteLook) => void;
-  /** Called when the server has stored a look, so the preview can reload. */
-  onSaved: () => void;
-}) {
+export function ThemeEditor({ look, onLook }: { look: SiteLook; onLook: (look: SiteLook) => void }) {
   const [status, setStatus] = useState<Status>("idle");
   const [, start] = useTransition();
   /** The look on screen, updated at once, so a delayed callback never works from an old render. */
@@ -94,10 +85,7 @@ export function ThemeEditor({
       pending.current = null;
       start(async () => {
         const res = await saveSiteDesign(design).catch(() => null);
-        if (res?.ok) {
-          stored.current = { template, design };
-          onSaved();
-        }
+        if (res?.ok) stored.current = { template, design };
         if (n !== latest.current) return;
         if (res?.ok) setStatus("saved");
         else failed(res && !res.ok ? res.error : "Couldn't save your theme. Check your connection and try again.");
@@ -115,7 +103,6 @@ export function ThemeEditor({
       if (res?.ok) {
         stored.current = previous;
         setStatus("saved");
-        onSaved();
         toast.success("Put back");
       } else failed("Couldn't undo that. Your theme is as it was after the change.");
     });
@@ -134,7 +121,6 @@ export function ThemeEditor({
       stored.current = saved;
       show(saved);
       setStatus("saved");
-      onSaved();
       toast.success(message, { duration: UNDO_MS, action: { label: "Undo", onClick: () => undo(previous) } });
     });
   };

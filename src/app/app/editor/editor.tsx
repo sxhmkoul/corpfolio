@@ -2,7 +2,7 @@
 
 import { ChevronDownIcon, ExternalLinkIcon } from "lucide-react";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { setupSteps } from "@/lib/profile/progress";
@@ -43,6 +43,7 @@ import type { SiteLook } from "@/lib/profile/site-look";
 import { SitePanel } from "./site-panel";
 import { WritingFields } from "./writing-editor";
 import { useAutosave, type SaveState } from "./use-autosave";
+import { usePreviewChannel } from "./use-preview-channel";
 
 export function Editor({
   initial,
@@ -62,8 +63,9 @@ export function Editor({
   const [data, setData] = useState(initial);
   const [published, setPublished] = useState(initiallyPublished);
   const [look, setLook] = useState<SiteLook>({ template, design: initial.design });
-  /** Counts stored looks, so the preview reloads once the server has the change it should show. */
-  const [lookSaves, setLookSaves] = useState(0);
+  const { frame: previewFrame, postLook, onLoad: onPreviewLoad } = usePreviewChannel();
+  // The preview follows the theme as it is on screen, without reloading.
+  useEffect(() => postLook(look), [look, postLook]);
   const [previewView, setPreviewView] = useState<ViewKey>("recruiter");
   const { state: save, savedAt, retryNow } = useAutosave(data, updatedAt);
   const steps = setupSteps(data, published);
@@ -128,7 +130,6 @@ export function Editor({
               onChange={(sections) => set("site", { ...data.site, sections })}
               look={look}
               onLook={setLook}
-              onLookSaved={() => setLookSaves((n) => n + 1)}
             />
           </Group>
 
@@ -609,7 +610,9 @@ export function Editor({
             </div>
             <div className="h-[calc(100vh-9rem)] overflow-hidden rounded-xl border bg-card">
               <iframe
-                key={`${previewView}-${savedAt}-${lookSaves}`}
+                key={`${previewView}-${savedAt}`}
+                ref={previewFrame}
+                onLoad={onPreviewLoad}
                 title={`Preview of your profile, ${VIEW_LABELS[previewView].toLowerCase()}`}
                 src={`/preview?view=${previewView}&v=${encodeURIComponent(savedAt)}`}
                 className="h-[125%] w-[125%] origin-top-left scale-[0.8]"

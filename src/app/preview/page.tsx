@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { siteCard } from "@/components/site/card";
 import { Site } from "@/components/site/site";
+import { PreviewBridge } from "./preview-bridge";
 import { siteUrl } from "@/lib/config";
 import { ownerCssFor, styledHref, wantsCssOff } from "@/lib/custom-css/serve";
 import { requireUser } from "@/lib/auth";
@@ -33,15 +34,18 @@ async function Preview({ searchParams }: PageProps<"/preview">) {
 
   const profile = visibleProfile(p.data, view);
   return (
-    <Site
-      theme={p.template}
-      profile={profile}
-      username={p.username}
-      updatedAt={p.updatedAt}
-      links={{ pdf: `/app/resume.pdf?view=${view}`, vcf: `/app/contact.vcf` }}
-      card={await siteCard(profile.data, p.username, `${siteUrl()}/${p.username}`)}
-      ownerCss={ownerCssFor(p.data, { cssOff })}
-      cssOffHref={cssOff ? styledHref("/preview", query) : undefined}
-    />
+    <>
+      <PreviewBridge />
+      <Site
+        theme={p.template}
+        profile={profile}
+        username={p.username}
+        updatedAt={p.updatedAt}
+        links={{ pdf: `/app/resume.pdf?view=${view}`, vcf: `/app/contact.vcf` }}
+        card={await siteCard(profile.data, p.username, `${siteUrl()}/${p.username}`)}
+        ownerCss={ownerCssFor(p.data, { cssOff })}
+        cssOffHref={cssOff ? styledHref("/preview", query) : undefined}
+      />
+    </>
   );
 }

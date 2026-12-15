@@ -26,13 +26,11 @@ export function SitePanel({
   onChange,
   look,
   onLook,
-  onLookSaved,
 }: {
   sections: Sections;
   onChange: (sections: Sections) => void;
   look: SiteLook;
   onLook: (look: SiteLook) => void;
-  onLookSaved: () => void;
 }) {
   const shown = sections.filter((s) => !s.hidden);
   const hidden = sections.filter((s) => s.hidden);
@@ -41,7 +39,7 @@ export function SitePanel({
 
   return (
     <div className="flex flex-col gap-8">
-      <ThemeEditor look={look} onLook={onLook} onSaved={onLookSaved} />
+      <ThemeEditor look={look} onLook={onLook} />
 
       <div>
         <h3 className="text-small font-semibold">Sections</h3>
