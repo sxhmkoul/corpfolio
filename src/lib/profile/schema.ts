@@ -399,7 +399,8 @@ export const customCssSchema = z
       .max(200)
       .default([]),
     version: z.number().int().min(0).default(0),
-    enabled: z.boolean().default(false),
+    // On from the start: an owner who writes CSS expects to see it. With no sheet saved, nothing is served.
+    enabled: z.boolean().default(true),
   })
   .prefault({});
 export type CustomCss = z.infer<typeof customCssSchema>;

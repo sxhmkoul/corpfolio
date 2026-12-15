@@ -25,12 +25,13 @@ New profiles start **unpublished**. Sign in, choose your link, import a PDF (or 
 
 Each one is optional; the app runs without any of them.
 
-| Variable                  | What it turns on                                                            | Without it                                                      |
-| ------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `ANTHROPIC_API_KEY`       | Résumé and LinkedIn PDF import, read by Claude (up to 10 a day per account) | The setup says import isn't set up and goes on to the next step |
-| `MICROLINK_API_KEY`       | Microlink's paid plan for screenshots and link previews                     | Microlink's free tier, about 25 captures a day                  |
-| `GITHUB_TOKEN`            | 5,000 repository lookups an hour                                            | GitHub's anonymous limit, 60 an hour                            |
-| `CORPFOLIO_FAKE_SERVICES` | `1` returns fixed captures and imports with no network (tests use this)     | Real calls                                                      |
+| Variable                  | What it turns on                                                               | Without it                                                      |
+| ------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| `ANTHROPIC_API_KEY`       | Résumé and LinkedIn PDF import, read by Claude (up to 10 a day per account)    | The setup says import isn't set up and goes on to the next step |
+| `MICROLINK_API_KEY`       | Microlink's paid plan for screenshots and link previews                        | Microlink's free tier, about 25 captures a day                  |
+| `GITHUB_TOKEN`            | 5,000 repository lookups an hour                                               | GitHub's anonymous limit, 60 an hour                            |
+| `CORPFOLIO_FAKE_SERVICES` | `1` returns fixed captures and imports with no network (tests use this)        | Real calls                                                      |
+| `CORPFOLIO_CUSTOM_CSS`    | `off` stops every site serving its owner's custom CSS (the saved text is kept) | Custom CSS is served                                            |
 
 Corpfolio never fetches owners' links from its own server: Microlink and GitHub do, so a pasted address can't reach the server's private network. PDFs are sent to Claude to read and are never stored.
 
@@ -48,6 +49,14 @@ Corpfolio never fetches owners' links from its own server: Microlink and GitHub 
 | `npm run check`     | Everything above except e2e.                                                                                                             |
 
 CI (`.github/workflows/ci.yml`) runs all of it, e2e included, on every push and pull request.
+
+## Customising a site
+
+Owners start from a theme (Minimal, Studio or Ledger) and can change its colours, font pairing, corners, spacing and heading weight from the editor's **Your site** panel; a contrast check flags hard-to-read colours but never blocks a save. An **Advanced: custom CSS** panel lets people who write CSS go further.
+
+Owner CSS is checked on the server when saved (`src/lib/custom-css/sanitise.ts`): it keeps ordinary style rules and `@media`, `@supports`, `@container` and `@starting-style`, drops everything else, and allows `url()` only for the owner's own uploaded images. What it drops is listed in the editor with a reason. It is served in its own cascade layer, scoped to the site and stopping at the business card, so it can't reach the app, the editor, other owners' pages or the card. No owner HTML or JavaScript is ever accepted.
+
+The site's Content-Security-Policy (`src/lib/security-policy.ts`) backs the filter: pages load images, fonts and styles only from Corpfolio, plus the Supabase public media bucket when `NEXT_PUBLIC_SUPABASE_URL` is set. Any page can be viewed without owner CSS by adding `?css=off`. The stable names owner CSS can rely on are in `src/components/site/hooks.ts`.
 
 ## Design
 

@@ -133,7 +133,9 @@ export function CustomCssPanel({
     <details className="group/css border border-rule bg-background">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-small font-semibold [&::-webkit-details-marker]:hidden">
         Advanced: custom CSS
-        <span className="text-caption font-normal text-slate">{!allowed ? "Off for now" : enabled ? "On" : "Off"}</span>
+        <span className="text-caption font-normal text-slate">
+          {!allowed ? "Off for now" : !enabled ? "Off" : saved.css ? "On" : ""}
+        </span>
       </summary>
       <div className="flex flex-col gap-5 border-t border-rule p-3 sm:p-4">
         <p className="text-small text-slate">

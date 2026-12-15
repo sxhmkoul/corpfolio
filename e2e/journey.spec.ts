@@ -234,6 +234,87 @@ test("the owner reshapes their site from the editor", async ({ page, request }) 
   expect((await request.get([...withUpload][0]!)).status()).toBe(200);
 });
 
+test("the owner changes their theme and writes their own CSS", async ({ page, request, browser }) => {
+  const site = async () => (await request.get(`/${username}`)).text();
+  const panel = page.locator("#group-site");
+  const setColor = (label: string, value: string) =>
+    panel.getByLabel(`${label} colour`).evaluate((el, v) => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      set.call(el, v);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    }, value);
+
+  await page.goto("/app/profile");
+  await page.locator("#group-site > summary").click();
+
+  // Colours, font and corners reach the public site as the variables the theme resolves to.
+  await setColor("Background", "#123456");
+  await panel.getByRole("button", { name: /Fraunces/ }).click();
+  await panel.getByRole("button", { name: "Soft" }).click();
+  await expect
+    .poll(async () => {
+      const html = await site();
+      return ["--site-bg:#123456", "--site-display:var(--font-pair-fraunces)", "--site-radius:0.5rem"].every((v) =>
+        html.includes(v),
+      );
+    })
+    .toBe(true);
+
+  // Covers AE1: another theme clears colours and font, keeps corners, and Undo brings the old look back.
+  await panel.getByRole("button", { name: /^Studio/ }).click();
+  await expect.poll(async () => (await site()).includes('data-theme="studio"')).toBe(true);
+  const switched = await site();
+  expect(switched).not.toContain("--site-bg:#123456");
+  expect(switched).not.toContain("--font-pair-fraunces");
+  expect(switched).toContain("--site-radius:0.5rem");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(async () => (await site()).includes("--site-bg:#123456")).toBe(true);
+  expect(await site()).toContain("--font-pair-fraunces");
+
+  // Covers AE3 and AE6: hostile CSS is dropped and listed, the valid rules apply, the card keeps its look.
+  const css = [
+    "@import url(https://evil.example/x.css);",
+    "body { background: url(https://tracker.example/p.gif) }",
+    '[data-part="heading"] { color: rgb(1, 2, 3); }',
+    '[data-part="card"] { display: none; }',
+    ":scope { --site-muted: #ff0000; }",
+  ].join("\n");
+  await panel.locator("summary", { hasText: "Advanced: custom CSS" }).click();
+  const advanced = panel
+    .locator("details", { has: page.locator("summary", { hasText: "Advanced: custom CSS" }) })
+    .last();
+  await advanced.getByLabel("Your CSS", { exact: true }).fill(css);
+  await expect(advanced.getByText("Saved", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(advanced.getByText("Loads from another website")).toHaveCount(2);
+  await expect(advanced.locator("li", { hasText: "@import" })).toBeVisible();
+
+  const visitor = await browser.newContext();
+  const reader = await visitor.newPage();
+  const requested: string[] = [];
+  reader.on("request", (r) => requested.push(r.url()));
+  await reader.goto(`/${username}`);
+  await expect(reader.locator('[data-part="heading"]').first()).toHaveCSS("color", "rgb(1, 2, 3)");
+  expect(requested.filter((u) => /evil\.example|tracker\.example/.test(u))).toEqual([]);
+  const card = reader.locator('[data-part="card"]').first();
+  await expect(card).toBeVisible();
+  const sections = await reader.locator("[data-section]").count();
+
+  // Covers AE5: ?css=off shows the page without the owner's styling, says so, and links back.
+  await reader.goto(`/${username}?css=off`);
+  await expect(reader.getByText("Showing without this owner's custom styling")).toBeVisible();
+  await expect(reader.getByRole("link", { name: "See the styled page" })).toHaveAttribute("href", `/${username}`);
+  await expect(reader.locator('[data-part="heading"]').first()).not.toHaveCSS("color", "rgb(1, 2, 3)");
+  expect(await reader.locator("[data-section]").count()).toBe(sections);
+  await visitor.close();
+
+  // The owner's own page carries the policy that backs the filter.
+  const policy = (await request.get(`/${username}`)).headers()["content-security-policy"] ?? "";
+  expect(policy).toContain("img-src 'self' data: blob:");
+  expect(policy).toContain("font-src 'self'");
+  expect(policy).toContain("style-src 'self' 'unsafe-inline'");
+});
+
 test("changing the link keeps the old one forwarding", async ({ page, request }) => {
   const moved = `${username}-new`;
   await page.goto("/app/settings");

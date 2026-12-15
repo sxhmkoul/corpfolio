@@ -53,3 +53,11 @@ describe("styledHref", () => {
     expect(styledHref("/ananya/s/tok", { css: "off" })).toBe("/ananya/s/tok");
   });
 });
+
+describe("a new profile", () => {
+  it("has custom CSS on, so CSS an owner writes is served without finding a switch", () => {
+    const fresh = profileDataSchema.parse({});
+    expect(fresh.customCss.enabled).toBe(true);
+    expect(ownerCssFor(fresh, { cssOff: false })).toBeNull(); // nothing saved, nothing served
+  });
+});
