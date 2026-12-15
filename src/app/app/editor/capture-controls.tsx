@@ -6,12 +6,13 @@ import { Button } from "@/components/ui/button";
 import type { ActionResult } from "../actions";
 
 /**
- * Runs a capture of a link and hands what it found to `apply`, or keeps a note of why it didn't.
+ * Runs a capture of a link and hands what it found, with the link it was for, to `apply`, or keeps a
+ * note of why it didn't. `apply` should drop a result for a link the owner has since changed.
  * `capturedFor` is the link the current capture is for, so leaving the field only captures a new one.
  */
 export function useCapture<T>(
   run: (link: string) => Promise<ActionResult<T>>,
-  apply: (found: T) => void,
+  apply: (found: T, link: string) => void,
   initial: string,
 ) {
   const [capturedFor, setCapturedFor] = useState(initial);
@@ -24,7 +25,7 @@ export function useCapture<T>(
       setCapturedFor(link);
       if (!res) return setNote("Couldn't reach the server. Try Refresh in a moment.");
       if (!res.ok) return setNote(res.error);
-      apply(res.value);
+      apply(res.value, link);
     });
   return { capture, capturing, note, capturedFor };
 }

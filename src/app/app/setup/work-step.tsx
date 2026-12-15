@@ -185,7 +185,7 @@ function WorkCard({
             value={item.outcome}
             onChange={(outcome) => onChange({ outcome })}
             hint="A number helps: “failed payments down 38%”."
-            maxLength={600}
+            maxLength={300}
             rows={2}
           />
         </>

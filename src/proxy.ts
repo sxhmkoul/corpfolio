@@ -12,10 +12,10 @@ const TOKEN = /^[A-Za-z0-9_-]{8,64}$/;
 const APP_ROUTES = new Set(["app", "login", "auth", "preview", "demo", "not-found", "dev", "media"]);
 
 /** Files under a profile address. They forward from a former address like the page does. */
-const PROFILE_FILE = /^\/([^/]+)\/(?:resume\.pdf|contact\.vcf|card\.png|s\/[^/]+\/(?:resume\.pdf|card\.png))$/;
+const PROFILE_FILE = /^\/([^/]+)\/(?:resume\.pdf|contact\.vcf|card\.png|s\/([^/]+)\/(?:resume\.pdf|card\.png))$/;
 
 /** Files served from the site root. Any other dotted name is not a profile and gets a 404. */
-const ROOT_FILES = /^(favicon\.ico|robots\.txt|sitemap\.xml|manifest\.webmanifest|(apple-)?icon[\w.-]*)$/;
+const ROOT_FILES = /^(favicon\.ico|robots\.txt|sitemap\.xml|manifest\.webmanifest|(apple-)?icon[\w-]*\.\w+)$/;
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -29,7 +29,11 @@ export async function proxy(request: NextRequest) {
     const exists =
       wellFormed && (token ? await shareLinkExists(username, token) : await publishedProfileExists(username));
     if (!exists) {
-      const moved = wellFormed && (await forwardFormer(request, username));
+      const moved =
+        wellFormed &&
+        (await forwardFormer(request, username, (current) =>
+          token ? shareLinkExists(current, token) : publishedProfileExists(current),
+        ));
       return moved || NextResponse.rewrite(new URL("/not-found", request.url));
     }
     return token ? markRepeatOpen(request, token) : NextResponse.next();
@@ -38,23 +42,33 @@ export async function proxy(request: NextRequest) {
   // The résumé, contact file and preview images at a former address forward too.
   const file = PROFILE_FILE.exec(pathname);
   if (file && USERNAME.test(file[1]) && !APP_ROUTES.has(file[1])) {
-    return (await forwardFormer(request, file[1])) || NextResponse.next();
+    const token = file[2];
+    const moved = await forwardFormer(request, file[1], (current) =>
+      token ? shareLinkExists(current, token) : publishedProfileExists(current),
+    );
+    return moved || NextResponse.next();
   }
 
   return refreshSession(request);
 }
 
+/** How long browsers and caches may keep a forward. Short, because an owner can move back to a former address. */
+const FORWARD_MAX_AGE_SECONDS = 5 * 60;
+
 /**
  * A former address forwards permanently to the owner's current one, keeping the rest of the path
  * and the query, so links already shared or printed keep working. Returns null when the name is
- * not a former address, or its account was deleted.
+ * not a former address, its account was deleted, or `opens` says the destination would not open,
+ * such as a site that is turned off: the forward would only reveal the new address.
  */
-async function forwardFormer(request: NextRequest, former: string) {
+async function forwardFormer(request: NextRequest, former: string, opens: (current: string) => Promise<boolean>) {
   const current = await currentUsernameFor(former);
-  if (!current || current === former) return null;
+  if (!current || current === former || !(await opens(current))) return null;
   const url = request.nextUrl.clone();
   url.pathname = `/${current}${url.pathname.slice(former.length + 1)}`;
-  return NextResponse.redirect(url, 308);
+  const response = NextResponse.redirect(url, 308);
+  response.headers.set("Cache-Control", `public, max-age=${FORWARD_MAX_AGE_SECONDS}`);
+  return response;
 }
 
 const REPEAT_WINDOW_SECONDS = 30 * 60;

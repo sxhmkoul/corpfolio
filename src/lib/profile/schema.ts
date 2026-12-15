@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { capturableUrl, githubRepo } from "@/lib/capture/address";
 
 /**
  * The profile document. One per user, stored as JSON.
@@ -154,8 +155,6 @@ export const PROJECT_KIND_INFO: Record<ProjectKind, { label: string; hint: strin
   writeup: { label: "Private work", hint: "Describe it; no link or client names needed." },
 };
 
-const GITHUB_REPO = /^https?:\/\/(www\.)?github\.com\/[^/\s]+\/[^/\s]+\/?$/i;
-
 const projectObject = z.object({
   id,
   kind: z.enum(PROJECT_KINDS).default("writeup"),
@@ -185,7 +184,8 @@ const projectObject = z.object({
 export const projectSchema = z.preprocess((raw) => {
   if (!raw || typeof raw !== "object" || "kind" in raw) return raw;
   const link = typeof (raw as { link?: unknown }).link === "string" ? (raw as { link: string }).link.trim() : "";
-  const kind: ProjectKind = GITHUB_REPO.test(link) ? "repo" : link ? "site" : "writeup";
+  const url = capturableUrl(link);
+  const kind: ProjectKind = url && githubRepo(url) ? "repo" : link ? "site" : "writeup";
   return { ...raw, kind };
 }, projectObject);
 
@@ -382,6 +382,14 @@ const profileDataObject = z.object({
       client: viewSchema.default({ hidden: ["experience", "education", "certifications"] }),
     })
     .prefault({}),
+  /**
+   * Images taken off the profile, and when. They are kept for a day, so Undo or an editor tab
+   * opened earlier can still bring them back, then deleted by a later save. Written by the server.
+   */
+  retiredMedia: z
+    .array(z.object({ key: mediaKey, at: text(40) }))
+    .max(200)
+    .default([]),
 });
 
 /** Every stored profile goes through this, so records from before the site model load unchanged. */

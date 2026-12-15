@@ -13,14 +13,18 @@ export function WritingFields({ w, update }: { w: Writing; update: ItemUpdate<Wr
   // Captured text fills only what the owner left empty; the image is always the latest.
   const { capture, capturing, note, capturedFor } = useCapture(
     captureWriting,
-    (c) =>
-      update((cur) => ({
-        title: cur.title || c.title,
-        description: cur.description || c.description,
-        source: cur.source || c.source,
-        imageKey: c.imageKey ?? "",
-        capturedAt: c.capturedAt,
-      })),
+    (c, link) =>
+      update((cur) => {
+        // A capture that finishes after the owner changed the address is for the old one.
+        if (cur.url !== link) return {};
+        return {
+          title: cur.title || c.title,
+          description: cur.description || c.description,
+          source: cur.source || c.source,
+          imageKey: c.imageKey ?? "",
+          capturedAt: c.capturedAt,
+        };
+      }),
     w.capturedAt ? w.url : "",
   );
 

@@ -16,13 +16,15 @@ const LINK_LABEL = { site: "Site address", repo: "Repository address" } as const
 /** Everything about one project: its kind, link and capture, story, image and visibility. */
 export function ProjectFields({ p, update }: { p: Project; update: ItemUpdate<Project> }) {
   const { capture, capturing, note, capturedFor } = useCapture(
-    captureProject,
-    (c) =>
-      update((cur) =>
-        c.kind === "repo"
+    (link) => captureProject(link, p.kind === "repo" ? "repo" : "site"),
+    (c, link) =>
+      update((cur) => {
+        // A capture that finishes after the owner changed the link or the kind is for old work.
+        if (cur.link !== link || cur.kind !== c.kind) return {};
+        return c.kind === "repo"
           ? { repo: c.repo, capturedAt: c.capturedAt, title: cur.title || c.title }
-          : { shotKey: c.shotKey ?? "", capturedAt: c.capturedAt, title: cur.title || c.title },
-      ),
+          : { shotKey: c.shotKey ?? "", capturedAt: c.capturedAt, title: cur.title || c.title };
+      }),
     p.capturedAt ? p.link : "",
   );
 
@@ -101,7 +103,7 @@ export function ProjectFields({ p, update }: { p: Project; update: ItemUpdate<Pr
         <ImageListField
           label="More images"
           values={p.images}
-          onChange={(images) => update({ images })}
+          onChange={(change) => update((cur) => ({ images: change(cur.images) }))}
           max={4}
           hint="Screens or diagrams you're allowed to show. Up to 4."
         />

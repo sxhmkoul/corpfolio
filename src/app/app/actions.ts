@@ -22,7 +22,7 @@ import {
 import { capturableUrl, capturer, githubRepo } from "@/lib/capture";
 import { MAX_PDF_BYTES, extractProfile, importAvailable, importRefusal, mergeImport } from "@/lib/import";
 import { media } from "@/lib/media";
-import { MAX_IMAGE_BYTES, unusedMedia, validateImage } from "@/lib/media/validate";
+import { MAX_IMAGE_BYTES, retireMedia, validateImage } from "@/lib/media/validate";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { store } from "@/lib/store";
 import { UsernameTakenError } from "@/lib/store/types";
@@ -86,12 +86,16 @@ export async function saveProfile(input: unknown): Promise<ActionResult<{ update
     const issue = parsed.error.issues[0]!;
     return fail(`Couldn't save: ${issue.path.join(" › ")}: ${issue.message}`);
   }
+  // Images the save drops are kept aside for a day, so Undo or an editor tab opened earlier can
+  // bring them back; ones kept aside longer are deleted once the save is stored.
+  const { retired, expired } = retireMedia(profile.data, parsed.data, user.id);
   // The card's look is edited on the Card screen. Keep the stored one, so an editor tab opened
   // earlier can't put back an old look when it saves.
-  const saved = await store.updateProfile(user.id, { data: { ...parsed.data, card: profile.data.card } });
+  const saved = await store.updateProfile(user.id, {
+    data: { ...parsed.data, card: profile.data.card, retiredMedia: retired },
+  });
   updateTag(profileTag(profile.username));
-  // Images of removed projects and writing, and replaced images, are deleted once the save is stored.
-  await media.remove(unusedMedia(profile.data, saved.data, user.id)).catch(() => undefined);
+  await media.remove(expired).catch(() => undefined);
   return ok({ updatedAt: saved.updatedAt });
 }
 
@@ -116,7 +120,9 @@ export type ProjectCapture =
 async function storeShot(ownerId: string, bytes: Uint8Array | null): Promise<string | null> {
   if (!bytes) return null;
   const check = validateImage(bytes);
-  return check.ok ? media.put(ownerId, bytes, check.type) : null;
+  if (!check.ok) return null;
+  // A storage failure loses only the screenshot, like a failed capture; the project is kept.
+  return media.put(ownerId, bytes, check.type).catch(() => null);
 }
 
 /**
@@ -124,17 +130,22 @@ async function storeShot(ownerId: string, bytes: Uint8Array | null): Promise<str
  * description and languages, or a live site's screenshot and title. Corpfolio never fetches the
  * link itself (KTD8). A failed capture leaves the project as it was, still usable.
  */
-export async function captureProject(link: string): Promise<ActionResult<ProjectCapture>> {
+export async function captureProject(link: string, kind: "site" | "repo"): Promise<ActionResult<ProjectCapture>> {
   const { user } = await ownProfile();
-  return captureLink(user.id, link);
+  return captureLink(user.id, link, kind === "site" ? "site" : "repo");
 }
 
-async function captureLink(ownerId: string, link: string): Promise<ActionResult<ProjectCapture>> {
+async function captureLink(
+  ownerId: string,
+  link: string,
+  kind: "site" | "repo",
+): Promise<ActionResult<ProjectCapture>> {
   const url = capturableUrl(link);
   if (!url) return fail("Use a public web address that starts with http:// or https://.");
   const capturedAt = new Date().toISOString();
 
-  const repo = githubRepo(url);
+  // A live site is always a screenshot, even one hosted on github.com.
+  const repo = kind === "repo" ? githubRepo(url) : null;
   if (repo) {
     const r = await capturer().repo(repo.owner, repo.name);
     if (!r.ok) {
@@ -201,11 +212,16 @@ export async function importResume(form: FormData): Promise<ActionResult<{ fille
   const size = file instanceof File ? file.size : 0;
   // Only a file within the size limit is read into memory.
   const bytes = size > 0 && size <= MAX_PDF_BYTES ? new Uint8Array(await (file as File).arrayBuffer()) : null;
-  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const usedToday = bytes ? await store.countImportsSince(user.id, dayAgo) : 0;
-  const refusal = importRefusal({ available: importAvailable(), size, bytes, usedToday });
+  const checks = { available: importAvailable(), size, bytes };
+  const refusal = importRefusal({ ...checks, usedToday: 0 });
   if (refusal) return fail(refusal);
+  // Recorded before counting, so parallel imports can't all see room under the daily limit: the
+  // count includes this attempt. A refused attempt over the limit counts too.
   await store.recordImport(user.id);
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const usedToday = (await store.countImportsSince(user.id, dayAgo)) - 1;
+  const overLimit = importRefusal({ ...checks, usedToday });
+  if (overLimit) return fail(overLimit);
 
   const result = await extractProfile(bytes!);
   if (!result.ok) {
@@ -240,7 +256,7 @@ const setupWorkSchema = z
       role: z.string().trim().max(200).default(""),
       problem: z.string().trim().max(600).default(""),
       work: z.string().trim().max(1200).default(""),
-      outcome: z.string().trim().max(600).default(""),
+      outcome: z.string().trim().max(300).default(""),
     }),
   )
   .max(3);
@@ -266,7 +282,9 @@ export async function saveSetupWork(input: SetupWork[]): Promise<ActionResult<{ 
   }
 
   const notes: string[] = [];
-  const captured = await Promise.all(items.map((w) => (w.kind === "writeup" ? null : captureLink(user.id, w.link))));
+  const captured = await Promise.all(
+    items.map((w) => (w.kind === "writeup" ? null : captureLink(user.id, w.link, w.kind))),
+  );
   const projects = items.map((w, i) => {
     const c = captured[i];
     if (c && !c.ok) notes.push(`${w.title || w.link}: ${c.error}`);
@@ -385,8 +403,13 @@ export async function deleteAccount(_prev: ActionResult | null, form: FormData):
   ) {
     return fail(`Type ${profile.username} to confirm.`);
   }
+  // Images go first: if storage fails, the account is still whole and the owner can try again.
+  try {
+    await media.removeOwner(user.id);
+  } catch {
+    return fail("Couldn't delete your images just now. Nothing was deleted; try again in a minute.");
+  }
   await store.deleteAccountData(user.id);
-  await media.removeOwner(user.id);
   updateTag(profileTag(profile.username));
 
   if (isSupabaseConfigured()) {

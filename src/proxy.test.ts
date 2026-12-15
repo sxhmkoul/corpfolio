@@ -15,13 +15,22 @@ beforeAll(async () => {
   writeFileSync(
     path.join(dir, "db.json"),
     JSON.stringify({
-      profiles: [{ id: "p1", userId: "u1", username: "ananya-rao", published: true }],
+      profiles: [
+        { id: "p1", userId: "u1", username: "ananya-rao", published: true },
+        { id: "p2", userId: "u2", username: "studio-kit", published: true },
+        { id: "p3", userId: "u3", username: "quiet-one", published: false },
+      ],
       usernameHistory: [
         { username: "ananya", userId: "u1", changedAt: "2026-12-01T00:00:00Z" },
         { username: "ananya-r", userId: "u1", changedAt: "2026-12-02T00:00:00Z" },
         { username: "gone-user", userId: "deleted", changedAt: "2026-12-02T00:00:00Z" },
+        { username: "icon-studio", userId: "u2", changedAt: "2026-12-03T00:00:00Z" },
+        { username: "old-quiet", userId: "u3", changedAt: "2026-12-03T00:00:00Z" },
       ],
-      shareLinks: [{ profileId: "p1", token: "abcdefghijkl" }],
+      shareLinks: [
+        { profileId: "p1", token: "abcdefghijkl" },
+        { profileId: "p3", token: "quietlink123" },
+      ],
       opens: [],
     }),
   );
@@ -59,6 +68,29 @@ describe("former addresses", () => {
       expect(res.status).not.toBe(308);
       expect(res.headers.get("x-middleware-rewrite")).toMatch(/\/not-found$/);
     }
+  });
+
+  it("lets browsers keep a forward only briefly, since an owner can move back", async () => {
+    expect((await run("/ananya")).headers.get("cache-control")).toBe("public, max-age=300");
+  });
+
+  it("forwards a former address that starts with 'icon', and 404s an unknown one", async () => {
+    expect((await run("/icon-studio")).headers.get("location")).toBe("https://corpfolio.test/studio-kit");
+    const unknown = await run("/iconic");
+    expect(unknown.status).not.toBe(308);
+    expect(unknown.headers.get("x-middleware-rewrite")).toMatch(/\/not-found$/);
+  });
+
+  it("doesn't reveal the new address of a site that is turned off, but its private links still forward", async () => {
+    for (const p of ["/old-quiet", "/old-quiet/resume.pdf", "/old-quiet/s/notatoken99"]) {
+      const res = await run(p);
+      expect(res.status).not.toBe(308);
+      expect(res.headers.get("location")).toBeNull();
+    }
+    const link = await run("/old-quiet/s/quietlink123");
+    expect(link.headers.get("location")).toBe("https://corpfolio.test/quiet-one/s/quietlink123");
+    const card = await run("/old-quiet/s/quietlink123/card.png");
+    expect(card.headers.get("location")).toBe("https://corpfolio.test/quiet-one/s/quietlink123/card.png");
   });
 
   it("leaves the signed-in area to the session check", async () => {

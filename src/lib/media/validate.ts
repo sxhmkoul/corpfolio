@@ -62,6 +62,38 @@ export function mediaKeysIn(data: ProfileData): string[] {
  * removed writing, replaced images. A saved profile can name any key, so only keys in the owner's
  * own folder are ever returned for deletion.
  */
+/** How long an image taken off the profile is kept before a save deletes it. */
+export const MEDIA_GRACE_MS = 24 * 60 * 60 * 1000;
+const MAX_RETIRED = 200;
+
+/**
+ * Works out, for a save, which of the owner's images to keep aside and which to delete now. An
+ * image the new profile drops is kept aside for MEDIA_GRACE_MS; one it names again comes back; one
+ * kept aside longer than that is deleted. Only the owner's own folder is ever deleted.
+ */
+export function retireMedia(
+  before: ProfileData,
+  after: ProfileData,
+  ownerId: string,
+  now = Date.now(),
+): { retired: ProfileData["retiredMedia"]; expired: string[] } {
+  const named = new Set(mediaKeysIn(after));
+  const own = `${mediaFolder(ownerId)}/`;
+  const since = new Map<string, string>();
+  for (const r of before.retiredMedia) {
+    if (r.key.startsWith(own) && !named.has(r.key)) since.set(r.key, r.at);
+  }
+  const stamp = new Date(now).toISOString();
+  for (const key of unusedMedia(before, after, ownerId)) if (!since.has(key)) since.set(key, stamp);
+
+  const all = [...since].map(([key, at]) => ({ key, at }));
+  const fresh = (at: string) => now - Date.parse(at) < MEDIA_GRACE_MS; // an unreadable date is not fresh
+  // Newest first, so the cap drops the oldest.
+  const retired = all.filter((r) => fresh(r.at)).sort((a, b) => b.at.localeCompare(a.at));
+  const expired = [...all.filter((r) => !fresh(r.at)), ...retired.splice(MAX_RETIRED)].map((r) => r.key);
+  return { retired, expired };
+}
+
 export function unusedMedia(before: ProfileData, after: ProfileData, ownerId: string): string[] {
   const kept = new Set(mediaKeysIn(after));
   const own = `${mediaFolder(ownerId)}/`;

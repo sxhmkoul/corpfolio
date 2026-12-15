@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { profileDataSchema } from "@/lib/profile/schema";
-import { MAX_IMAGE_BYTES, isMediaKey, mediaKeysIn, newMediaKey, unusedMedia, validateImage } from "./validate";
+import {
+  MAX_IMAGE_BYTES,
+  MEDIA_GRACE_MS,
+  isMediaKey,
+  mediaKeysIn,
+  newMediaKey,
+  retireMedia,
+  unusedMedia,
+  validateImage,
+} from "./validate";
 
 const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
 const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
@@ -91,5 +100,43 @@ describe("media keys", () => {
     const before = profileDataSchema.parse({ projects: [{ id: "p1", imageKey: "victim/aaaaaaaaaa.png" }] });
     const after = profileDataSchema.parse({ projects: [] });
     expect(unusedMedia(before, after, "attacker")).toEqual([]);
+  });
+});
+
+describe("retireMedia", () => {
+  const t0 = Date.parse("2026-12-15T10:00:00Z");
+  const before = profileDataSchema.parse({
+    projects: [{ id: "p1", kind: "site", imageKey: "u/aaaaaaaaaa.png" }],
+  });
+  const removed = profileDataSchema.parse({ projects: [] });
+
+  it("keeps a dropped image aside instead of deleting it at once", () => {
+    expect(retireMedia(before, removed, "u", t0)).toEqual({
+      retired: [{ key: "u/aaaaaaaaaa.png", at: new Date(t0).toISOString() }],
+      expired: [],
+    });
+  });
+
+  it("brings an image back when Undo, or a tab opened earlier, names it again", () => {
+    const { retired } = retireMedia(before, removed, "u", t0);
+    const restored = { ...before, retiredMedia: retired };
+    expect(retireMedia({ ...removed, retiredMedia: retired }, restored, "u", t0 + 3000)).toEqual({
+      retired: [],
+      expired: [],
+    });
+  });
+
+  it("deletes an image kept aside for longer than a day", () => {
+    const { retired } = retireMedia(before, removed, "u", t0);
+    const later = { ...removed, retiredMedia: retired };
+    expect(retireMedia(later, later, "u", t0 + MEDIA_GRACE_MS + 1)).toEqual({
+      retired: [],
+      expired: ["u/aaaaaaaaaa.png"],
+    });
+  });
+
+  it("never deletes another owner's image, even if the record names it", () => {
+    const forged = profileDataSchema.parse({ retiredMedia: [{ key: "victim/aaaaaaaaaa.png", at: "2000-01-01" }] });
+    expect(retireMedia(forged, forged, "attacker", t0)).toEqual({ retired: [], expired: [] });
   });
 });

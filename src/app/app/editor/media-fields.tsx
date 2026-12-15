@@ -121,12 +121,13 @@ export function ImageListField({
 }: {
   label: string;
   values: string[];
-  onChange: (keys: string[]) => void;
+  /** Changes are applied to the latest list, so an upload that finishes late keeps later removals. */
+  onChange: (change: (keys: string[]) => string[]) => void;
   max: number;
   hint?: string;
 }) {
   const id = useId();
-  const { picker, open, error, pending } = useImagePicker((key) => onChange([...values, key].slice(0, max)));
+  const { picker, open, error, pending } = useImagePicker((key) => onChange((keys) => [...keys, key].slice(0, max)));
   return (
     <div role="group" aria-labelledby={id} className="flex flex-col gap-2">
       <p id={id} className="text-small font-semibold">
@@ -138,7 +139,7 @@ export function ImageListField({
             <li key={key} className="flex flex-col items-start gap-1">
               {/* eslint-disable-next-line @next/next/no-img-element -- stored image, any size */}
               <img src={mediaUrl(key)} alt="" className="h-16 w-26 border border-rule object-cover" />
-              <Button variant="ghost" size="sm" onClick={() => onChange(values.filter((k) => k !== key))}>
+              <Button variant="ghost" size="sm" onClick={() => onChange((keys) => keys.filter((k) => k !== key))}>
                 <XIcon data-icon="inline-start" aria-hidden />
                 Remove image {i + 1}
               </Button>

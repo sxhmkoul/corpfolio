@@ -229,8 +229,9 @@ test("the owner reshapes their site from the editor", async ({ page, request }) 
   await page.locator("#group-projects").getByRole("button", { name: "Remove image" }).first().click();
   await saved();
   expect(mediaIn(await site())).toEqual(before);
-  // The removed upload is deleted from the media store when the profile saves.
-  expect((await request.get([...withUpload][0]!)).status()).toBe(404);
+  // The removed upload is kept for a day, so Undo or an editor tab opened earlier can bring it back;
+  // a later save deletes it (unit-tested in src/lib/media/validate.test.ts).
+  expect((await request.get([...withUpload][0]!)).status()).toBe(200);
 });
 
 test("changing the link keeps the old one forwarding", async ({ page, request }) => {
