@@ -8,6 +8,25 @@ export type PreviewMessage = { kind: "look"; template: unknown; design: unknown 
 export type PreviewUpdate =
   { kind: "look"; theme: string; vars: Record<string, string> } | { kind: "css"; css: string | null };
 
+/** The preview saying its listener is in place, so the editor can send what it is showing. */
+export const PREVIEW_READY = { kind: "ready" } as const;
+
+/** Whether a message is the preview frame announcing it is ready: same origin, from that frame's own window. */
+export function isPreviewReady(
+  event: { origin: string; source: unknown; data: unknown },
+  editor: { origin: string; frame: unknown },
+): boolean {
+  const m = event.data as { kind?: unknown } | null;
+  return (
+    event.origin === editor.origin &&
+    editor.frame !== null &&
+    event.source === editor.frame &&
+    typeof m === "object" &&
+    m !== null &&
+    m.kind === PREVIEW_READY.kind
+  );
+}
+
 /** Sheets are at most 16 KiB; allow room for the sanitiser's output, and no more. */
 const MAX_CSS_CHARS = 64 * 1024;
 

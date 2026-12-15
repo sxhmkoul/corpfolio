@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { ownerStyleText, readPreviewMessage, type PreviewUpdate } from "./preview-message";
+import { ownerStyleText, PREVIEW_READY, readPreviewMessage, type PreviewUpdate } from "./preview-message";
 
 function apply(update: PreviewUpdate) {
   if (update.kind === "look") {
@@ -35,6 +35,8 @@ export function PreviewBridge() {
       if (update) apply(update);
     };
     window.addEventListener("message", onMessage);
+    // The editor sends its look once this listener exists; the iframe's load event can come before it does.
+    if (window.parent !== window) window.parent.postMessage(PREVIEW_READY, window.location.origin);
     return () => window.removeEventListener("message", onMessage);
   }, []);
   return null;

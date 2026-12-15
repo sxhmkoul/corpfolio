@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 
 /*
  * The whole owner journey, in order, against one local-mode account:
@@ -11,6 +11,31 @@ function previewImage(html: string) {
   const m = /<meta property="og:image" content="([^"]+)"/.exec(html);
   expect(m, "page has an og:image").not.toBeNull();
   return m![1]!.replace(/&amp;/g, "&");
+}
+
+/** Sets a colour picker the way a pointer would: its value changes, then input and change fire. */
+function pickColour(panel: Locator, label: string, value: string) {
+  return panel.getByLabel(`${label} colour`).evaluate((el, v) => {
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    set.call(el, v);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }, value);
+}
+
+/** Every colour the business card shows, so a page can be compared with and without owner CSS. */
+function cardColours(page: Page) {
+  return page
+    .locator('[data-part="card"]')
+    .first()
+    .evaluate((el) =>
+      [el, ...el.querySelectorAll("*")]
+        .map((n) => {
+          const c = getComputedStyle(n);
+          return `${c.color}|${c.backgroundColor}`;
+        })
+        .join(";"),
+    );
 }
 
 test.describe.configure({ mode: "serial" });
@@ -237,13 +262,7 @@ test("the owner reshapes their site from the editor", async ({ page, request }) 
 test("the owner changes their theme and writes their own CSS", async ({ page, request, browser }) => {
   const site = async () => (await request.get(`/${username}`)).text();
   const panel = page.locator("#group-site");
-  const setColor = (label: string, value: string) =>
-    panel.getByLabel(`${label} colour`).evaluate((el, v) => {
-      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-      set.call(el, v);
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-      el.dispatchEvent(new Event("change", { bubbles: true }));
-    }, value);
+  const setColor = (label: string, value: string) => pickColour(panel, label, value);
 
   await page.goto("/app/profile");
   await page.locator("#group-site > summary").click();
@@ -298,6 +317,7 @@ test("the owner changes their theme and writes their own CSS", async ({ page, re
   expect(requested.filter((u) => /evil\.example|tracker\.example/.test(u))).toEqual([]);
   const card = reader.locator('[data-part="card"]').first();
   await expect(card).toBeVisible();
+  const styledCard = await cardColours(reader);
   const sections = await reader.locator("[data-section]").count();
 
   // Covers AE5: ?css=off shows the page without the owner's styling, says so, and links back.
@@ -306,6 +326,8 @@ test("the owner changes their theme and writes their own CSS", async ({ page, re
   await expect(reader.getByRole("link", { name: "See the styled page" })).toHaveAttribute("href", `/${username}`);
   await expect(reader.locator('[data-part="heading"]').first()).not.toHaveCSS("color", "rgb(1, 2, 3)");
   expect(await reader.locator("[data-section]").count()).toBe(sections);
+  // AE6: with --site-muted set to red and a rule aimed at the card, the card still shows its usual colours.
+  expect(await cardColours(reader)).toBe(styledCard);
   await visitor.close();
 
   // The owner's own page carries the policy that backs the filter.
@@ -313,6 +335,104 @@ test("the owner changes their theme and writes their own CSS", async ({ page, re
   expect(policy).toContain("img-src 'self' data: blob:");
   expect(policy).toContain("font-src 'self'");
   expect(policy).toContain("style-src 'self' 'unsafe-inline'");
+});
+
+test("the editor's preview follows the theme without reloading, and a failed save rolls back", async ({
+  page,
+  request,
+}) => {
+  const site = async () => (await request.get(`/${username}`)).text();
+  const frame = page.locator('iframe[title^="Preview of your profile"]');
+  const preview = async () => (await (await frame.elementHandle())!).contentFrame().then((f) => f!);
+  const background = async () =>
+    (await preview()).evaluate(() => getComputedStyle(document.querySelector("[data-site-root]")!).backgroundColor);
+
+  await page.goto("/app/profile");
+  const panel = page.locator("#group-site");
+  await page.locator("#group-site > summary").click();
+  await expect(page.frameLocator('iframe[title^="Preview of your profile"]').locator("[data-site-root]")).toBeVisible();
+
+  // A colour change shows in the same document: no reload.
+  await (await preview()).evaluate(() => ((window as unknown as { __same: boolean }).__same = true));
+  await pickColour(panel, "Background", "#224466");
+  await expect.poll(background).toBe("rgb(34, 68, 102)");
+  expect(await (await preview()).evaluate(() => (window as unknown as { __same?: boolean }).__same)).toBe(true);
+  await expect.poll(async () => (await site()).includes("--site-bg:#224466")).toBe(true);
+
+  // With the save held on the network, the server doesn't have the new colour. A preview that reloads
+  // still shows it, because the editor sends what is on screen once the preview says it is ready.
+  const held: Route[] = [];
+  await page.route("**/app/profile", (route) =>
+    route.request().headers()["next-action"] ? void held.push(route) : void route.continue(),
+  );
+  await pickColour(panel, "Background", "#335577");
+  await expect.poll(() => held.length).toBe(1);
+  await frame.evaluate((el) => (el as HTMLIFrameElement).contentWindow!.location.reload());
+  await expect.poll(background).toBe("rgb(51, 85, 119)");
+  expect(await site()).not.toContain("--site-bg:#335577");
+  for (const route of held) await route.continue();
+  await page.unroute("**/app/profile");
+  await expect.poll(async () => (await site()).includes("--site-bg:#335577")).toBe(true);
+
+  // A save that fails returns the controls to the last look the server confirmed, and says so.
+  await expect(panel.getByRole("button", { name: "Soft" })).toHaveAttribute("aria-pressed", "true");
+  await page.route("**/app/profile", (route) =>
+    route.request().headers()["next-action"] ? route.abort() : route.continue(),
+  );
+  await panel.getByRole("button", { name: "Square" }).click();
+  await expect(page.getByText("Couldn't save your theme")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Soft" })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("button", { name: "Square" })).toHaveAttribute("aria-pressed", "false");
+  await page.unroute("**/app/profile");
+  expect(await site()).toContain("--site-radius:0.5rem");
+});
+
+test("the CSS panel refuses an oversize sheet and the switch stops it being served", async ({ page, request }) => {
+  const site = async () => (await request.get(`/${username}`)).text();
+  const served = async () => (await site()).includes("data-owner-css");
+
+  await page.goto("/app/profile");
+  const panel = page.locator("#group-site");
+  await page.locator("#group-site > summary").click();
+  await panel.locator("summary", { hasText: "Advanced: custom CSS" }).click();
+  const advanced = panel
+    .locator("details", { has: page.locator("summary", { hasText: "Advanced: custom CSS" }) })
+    .last();
+  const box = advanced.getByLabel("Your CSS", { exact: true });
+  const frame = page.locator('iframe[title^="Preview of your profile"]');
+  const previewHeading = async () =>
+    (await (await frame.elementHandle())!)
+      .contentFrame()
+      .then((f) => f!.evaluate(() => getComputedStyle(document.querySelector('[data-part="heading"]')!).color));
+
+  // After a reload, the last saved sheet's drops are listed again.
+  await expect(advanced.getByText("Left out of your site")).toBeVisible();
+  await expect(advanced.getByText("Loads from another website")).toHaveCount(2);
+  await expect.poll(previewHeading).toBe("rgb(1, 2, 3)");
+  const sheet = await box.inputValue();
+
+  // Over 16 KiB: refused with the reason, never "Saved", and the site and preview keep the last saved sheet.
+  await box.fill(`${sheet}\n/*${"x".repeat(17_000)}*/`);
+  await expect(advanced.getByRole("alert")).toContainText(
+    "Not saved: over the 16 KiB limit. Your site still uses the last saved version.",
+  );
+  await expect(advanced.getByText("Saved", { exact: true })).toHaveCount(0);
+  expect(await served()).toBe(true);
+  expect(await previewHeading()).toBe("rgb(1, 2, 3)");
+
+  // Back under the limit it saves again.
+  await box.fill(sheet);
+  await expect(advanced.getByText("Saved", { exact: true })).toBeVisible({ timeout: 10_000 });
+
+  // The switch keeps the text but stops serving it, on the site and in the preview, and turning it on restores both.
+  const toggle = advanced.getByRole("switch", { name: "Use my CSS on my site" });
+  await toggle.click();
+  await expect.poll(served).toBe(false);
+  await expect.poll(previewHeading).not.toBe("rgb(1, 2, 3)");
+  await expect(box).toHaveValue(sheet);
+  await toggle.click();
+  await expect.poll(served).toBe(true);
+  await expect.poll(previewHeading).toBe("rgb(1, 2, 3)");
 });
 
 test("changing the link keeps the old one forwarding", async ({ page, request }) => {

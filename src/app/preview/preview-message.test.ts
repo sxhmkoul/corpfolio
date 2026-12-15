@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { designSchema } from "@/lib/profile/schema";
 import { resolveTheme } from "@/components/site/themes";
-import { ownerStyleText, readPreviewMessage } from "./preview-message";
+import { isPreviewReady, ownerStyleText, readPreviewMessage } from "./preview-message";
 
 vi.mock("@/lib/fonts", () => {
   const font = (v: string) => ({ variable: v, className: v });
@@ -63,5 +63,23 @@ describe("ownerStyleText", () => {
     );
     expect(ownerStyleText(null)).toBe("");
     expect(ownerStyleText("")).toBe("");
+  });
+});
+
+describe("isPreviewReady", () => {
+  const frame = { name: "the preview frame" };
+  const editor = { origin: page.origin, frame };
+  const ready = { origin: page.origin, source: frame, data: { kind: "ready" } };
+
+  it("accepts the preview frame's own announcement", () => {
+    expect(isPreviewReady(ready, editor)).toBe(true);
+  });
+
+  it("ignores another origin, another window, no frame, and other messages", () => {
+    expect(isPreviewReady({ ...ready, origin: "https://evil.test" }, editor)).toBe(false);
+    expect(isPreviewReady({ ...ready, source: { name: "another frame" } }, editor)).toBe(false);
+    expect(isPreviewReady(ready, { ...editor, frame: null })).toBe(false);
+    expect(isPreviewReady({ ...ready, data: { kind: "css", css: null } }, editor)).toBe(false);
+    expect(isPreviewReady({ ...ready, data: null }, editor)).toBe(false);
   });
 });

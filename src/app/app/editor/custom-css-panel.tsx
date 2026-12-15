@@ -12,6 +12,7 @@ import type { CssDiagnostic } from "@/lib/custom-css/sanitise";
 import type { CustomCss } from "@/lib/profile/schema";
 import { cn } from "@/lib/utils";
 import { saveCustomCss, uploadImage } from "../actions";
+import { useLeaveGuard } from "./use-leave-guard";
 
 const SAVE_DELAY_MS = 1000;
 
@@ -49,6 +50,8 @@ export function CustomCssPanel({
   const [previewOff, setPreviewOff] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [, start] = useTransition();
+  // Text still waiting to be sent, or refused (so unsaved), should not be lost to a closed tab.
+  useLeaveGuard(status === "saving" || refusal !== null);
   const box = useRef<HTMLTextAreaElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);

@@ -21,6 +21,7 @@ import {
 import { designReset, themeSwitch, type SiteLook } from "@/lib/profile/site-look";
 import { cn } from "@/lib/utils";
 import { chooseTheme, resetDesign, restoreSiteLook, saveSiteDesign } from "../actions";
+import { useLeaveGuard } from "./use-leave-guard";
 
 type Status = "idle" | "saving" | "saved" | "error";
 
@@ -46,6 +47,7 @@ function swatch(template: TemplateKey) {
 export function ThemeEditor({ look, onLook }: { look: SiteLook; onLook: (look: SiteLook) => void }) {
   const [status, setStatus] = useState<Status>("idle");
   const [, start] = useTransition();
+  useLeaveGuard(status === "saving");
   /** The look on screen, updated at once, so a delayed callback never works from an old render. */
   const current = useRef(look);
   /** The last look the server confirmed. Failures return to it. */
