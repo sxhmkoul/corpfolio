@@ -39,6 +39,7 @@ type ListKey =
   "highlights" | "experience" | "projects" | "writing" | "services" | "testimonials" | "education" | "certifications";
 import { ProjectFields } from "./project-editor";
 import { SetupChecklist } from "./setup-checklist";
+import type { SiteLook } from "@/lib/profile/site-look";
 import { SitePanel } from "./site-panel";
 import { WritingFields } from "./writing-editor";
 import { useAutosave, type SaveState } from "./use-autosave";
@@ -60,7 +61,9 @@ export function Editor({
 }) {
   const [data, setData] = useState(initial);
   const [published, setPublished] = useState(initiallyPublished);
-  const [theme, setTheme] = useState(template);
+  const [look, setLook] = useState<SiteLook>({ template, design: initial.design });
+  /** Counts stored looks, so the preview reloads once the server has the change it should show. */
+  const [lookSaves, setLookSaves] = useState(0);
   const [previewView, setPreviewView] = useState<ViewKey>("recruiter");
   const { state: save, savedAt, retryNow } = useAutosave(data, updatedAt);
   const steps = setupSteps(data, published);
@@ -123,8 +126,9 @@ export function Editor({
             <SitePanel
               sections={data.site.sections}
               onChange={(sections) => set("site", { ...data.site, sections })}
-              theme={theme}
-              onThemeChange={setTheme}
+              look={look}
+              onLook={setLook}
+              onLookSaved={() => setLookSaves((n) => n + 1)}
             />
           </Group>
 
@@ -605,7 +609,7 @@ export function Editor({
             </div>
             <div className="h-[calc(100vh-9rem)] overflow-hidden rounded-xl border bg-card">
               <iframe
-                key={`${previewView}-${savedAt}-${theme}`}
+                key={`${previewView}-${savedAt}-${lookSaves}`}
                 title={`Preview of your profile, ${VIEW_LABELS[previewView].toLowerCase()}`}
                 src={`/preview?view=${previewView}&v=${encodeURIComponent(savedAt)}`}
                 className="h-[125%] w-[125%] origin-top-left scale-[0.8]"

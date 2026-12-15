@@ -10,6 +10,7 @@ import { profileTag } from "@/lib/profile/public";
 import {
   STATUS_OPTIONS,
   TEMPLATE_KEYS,
+  type TemplateKey,
   VIEW_KEYS,
   cardStyleSchema,
   emptyProfileData,
@@ -25,6 +26,7 @@ import { media } from "@/lib/media";
 import { MAX_IMAGE_BYTES, validateImage } from "@/lib/media/validate";
 import type { CssDiagnostic } from "@/lib/custom-css/sanitise";
 import { contentSave, cssSave } from "@/lib/profile/save";
+import { designReset, parseDesign, parseSiteLook, themeSwitch, type SiteLook } from "@/lib/profile/site-look";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { store } from "@/lib/store";
 import { UsernameTakenError } from "@/lib/store/types";
@@ -343,8 +345,48 @@ export async function saveCustomCss(
   return ok({ css: c.css, diagnostics: c.diagnostics, enabled: c.enabled });
 }
 
+/** Stores a starter theme and design together, so the two can never disagree. */
+async function storeLook(userId: string, profile: Awaited<ReturnType<typeof ownProfile>>["profile"], look: SiteLook) {
+  await store.updateProfile(userId, { template: look.template, data: { ...profile.data, design: look.design } });
+  updateTag(profileTag(profile.username));
+}
+
+/** Saves the owner's changes to their theme: colours, font pairing, corners, spacing and heading weight. */
+export async function saveSiteDesign(input: unknown): Promise<ActionResult> {
+  const { user, profile } = await ownProfile();
+  const design = parseDesign(input);
+  if (!design) return fail("Those theme changes aren't valid.");
+  await storeLook(user.id, profile, { template: profile.template, design });
+  return ok(undefined);
+}
+
+/** Picks another starter theme. Its colours and font replace the old theme's; corners, spacing and weight carry over. */
+export async function chooseTheme(template: unknown): Promise<ActionResult<SiteLook & { previous: SiteLook }>> {
+  const { user, profile } = await ownProfile();
+  if (!TEMPLATE_KEYS.includes(template as TemplateKey)) return fail("That theme isn't available.");
+  const look = themeSwitch(profile.data.design, template as TemplateKey);
+  await storeLook(user.id, profile, look);
+  return ok({ ...look, previous: { template: profile.template, design: profile.data.design } });
+}
+
+/** Clears every change to the theme and keeps the starter theme. Custom CSS is not touched. */
+export async function resetDesign(): Promise<ActionResult<SiteLook & { previous: SiteLook }>> {
+  const { user, profile } = await ownProfile();
+  const look = designReset(profile.template);
+  await storeLook(user.id, profile, look);
+  return ok({ ...look, previous: { template: profile.template, design: profile.data.design } });
+}
+
+/** Undo for a theme switch or reset: puts a look the owner just had back. */
+export async function restoreSiteLook(input: unknown): Promise<ActionResult<SiteLook>> {
+  const { user, profile } = await ownProfile();
+  const look = parseSiteLook(input);
+  if (!look) return fail("That look can't be restored.");
+  await storeLook(user.id, profile, look);
+  return ok(look);
+}
+
 const settingsSchema = z.object({
-  template: z.enum(TEMPLATE_KEYS).optional(),
   defaultView: z.enum(VIEW_KEYS).optional(),
   published: z.boolean().optional(),
 });
