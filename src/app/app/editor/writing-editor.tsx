@@ -1,38 +1,28 @@
 "use client";
 
-import { LoaderCircleIcon, RefreshCwIcon } from "lucide-react";
-import { useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
 import { capturableUrl } from "@/lib/capture/address";
 import { mediaUrl } from "@/lib/media/url";
 import type { Writing } from "@/lib/profile/schema";
 import { captureWriting } from "../actions";
-import { TextArea, TextField } from "./fields";
+import { CaptureButton, useCapture } from "./capture-controls";
+import { TextArea, TextField, type ItemUpdate } from "./fields";
 
 /** One article, talk or video: its address, and the preview card captured from it. */
-export function WritingFields({ w, update }: { w: Writing; update: (patch: Partial<Writing>) => void }) {
-  const [capturedFor, setCapturedFor] = useState(w.capturedAt ? w.url : "");
-  const [note, setNote] = useState<string | null>(null);
-  const [capturing, start] = useTransition();
+export function WritingFields({ w, update }: { w: Writing; update: ItemUpdate<Writing> }) {
   const ready = Boolean(capturableUrl(w.url));
-
-  const capture = (url: string) =>
-    start(async () => {
-      setNote(null);
-      const res = await captureWriting(url).catch(() => null);
-      setCapturedFor(url);
-      if (!res) return setNote("Couldn't reach the server. Try Refresh in a moment.");
-      if (!res.ok) return setNote(res.error);
-      const c = res.value;
-      // Captured text fills only what the owner left empty; the image is always the latest.
-      update({
-        title: w.title || c.title,
-        description: w.description || c.description,
-        source: w.source || c.source,
+  // Captured text fills only what the owner left empty; the image is always the latest.
+  const { capture, capturing, note, capturedFor } = useCapture(
+    captureWriting,
+    (c) =>
+      update((cur) => ({
+        title: cur.title || c.title,
+        description: cur.description || c.description,
+        source: cur.source || c.source,
         imageKey: c.imageKey ?? "",
         capturedAt: c.capturedAt,
-      });
-    });
+      })),
+    w.capturedAt ? w.url : "",
+  );
 
   return (
     <>
@@ -63,20 +53,12 @@ export function WritingFields({ w, update }: { w: Writing; update: (patch: Parti
           <img src={mediaUrl(w.imageKey)} alt="" className="h-16 w-30 border border-rule object-cover object-top" />
         )}
         {ready && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="self-start"
+          <CaptureButton
+            capturing={capturing}
+            captured={Boolean(w.capturedAt)}
+            label="Get preview"
             onClick={() => capture(w.url)}
-            disabled={capturing}
-          >
-            {capturing ? (
-              <LoaderCircleIcon className="animate-spin" data-icon="inline-start" aria-hidden />
-            ) : (
-              <RefreshCwIcon data-icon="inline-start" aria-hidden />
-            )}
-            {w.capturedAt ? "Refresh" : "Get preview"}
-          </Button>
+          />
         )}
       </div>
       <TextField label="Title" value={w.title} onChange={(title) => update({ title })} maxLength={160} />

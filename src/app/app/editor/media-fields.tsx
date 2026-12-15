@@ -47,6 +47,32 @@ function useImagePicker(onPicked: (key: string) => void) {
   return { picker, open: () => input.current?.click(), error, pending };
 }
 
+/** Uploads, showing a spinner while it runs. */
+function UploadButton({ pending, label, onClick }: { pending: boolean; label: string; onClick: () => void }) {
+  return (
+    <Button variant="outline" size="sm" onClick={onClick} disabled={pending} className="self-start">
+      {pending ? (
+        <LoaderCircleIcon className="animate-spin" data-icon="inline-start" aria-hidden />
+      ) : (
+        <ImagePlusIcon data-icon="inline-start" aria-hidden />
+      )}
+      {pending ? "Uploading…" : label}
+    </Button>
+  );
+}
+
+/** The upload error when there is one, else the hint. */
+function FieldNote({ error, hint }: { error: string | null; hint?: string }) {
+  if (error) {
+    return (
+      <p role="alert" className="text-caption text-danger">
+        {error}
+      </p>
+    );
+  }
+  return hint ? <p className="text-caption text-slate">{hint}</p> : null;
+}
+
 /** One image the owner chooses: shown as a thumbnail with Upload, Replace and Remove. */
 export function ImageField({
   label,
@@ -71,14 +97,7 @@ export function ImageField({
           // eslint-disable-next-line @next/next/no-img-element -- stored image, any size
           <img src={mediaUrl(value)} alt="" className="h-16 w-26 border border-rule object-cover object-top" />
         )}
-        <Button variant="outline" size="sm" onClick={open} disabled={pending}>
-          {pending ? (
-            <LoaderCircleIcon className="animate-spin" data-icon="inline-start" aria-hidden />
-          ) : (
-            <ImagePlusIcon data-icon="inline-start" aria-hidden />
-          )}
-          {pending ? "Uploading…" : value ? "Replace image" : "Upload image"}
-        </Button>
+        <UploadButton pending={pending} label={value ? "Replace image" : "Upload image"} onClick={open} />
         {value && !pending && (
           <Button variant="ghost" size="sm" onClick={() => onChange("")}>
             <XIcon data-icon="inline-start" aria-hidden />
@@ -87,13 +106,7 @@ export function ImageField({
         )}
         {picker}
       </div>
-      {error ? (
-        <p role="alert" className="text-caption text-danger">
-          {error}
-        </p>
-      ) : (
-        hint && <p className="text-caption text-slate">{hint}</p>
-      )}
+      <FieldNote error={error} hint={hint} />
     </div>
   );
 }
@@ -133,24 +146,9 @@ export function ImageListField({
           ))}
         </ul>
       )}
-      {values.length < max && (
-        <Button variant="outline" size="sm" onClick={open} disabled={pending} className="self-start">
-          {pending ? (
-            <LoaderCircleIcon className="animate-spin" data-icon="inline-start" aria-hidden />
-          ) : (
-            <ImagePlusIcon data-icon="inline-start" aria-hidden />
-          )}
-          {pending ? "Uploading…" : "Add an image"}
-        </Button>
-      )}
+      {values.length < max && <UploadButton pending={pending} label="Add an image" onClick={open} />}
       {picker}
-      {error ? (
-        <p role="alert" className="text-caption text-danger">
-          {error}
-        </p>
-      ) : (
-        hint && <p className="text-caption text-slate">{hint}</p>
-      )}
+      <FieldNote error={error} hint={hint} />
     </div>
   );
 }

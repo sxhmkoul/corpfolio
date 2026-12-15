@@ -147,10 +147,11 @@ const mediaKey = text(200);
 
 export const PROJECT_KINDS = ["site", "repo", "writeup"] as const;
 export type ProjectKind = (typeof PROJECT_KINDS)[number];
-export const PROJECT_KIND_LABELS: Record<ProjectKind, string> = {
-  site: "Live site",
-  repo: "GitHub repository",
-  writeup: "Private work write-up",
+/** How each kind is named and explained where an owner picks one. */
+export const PROJECT_KIND_INFO: Record<ProjectKind, { label: string; hint: string }> = {
+  site: { label: "Live site", hint: "We take a screenshot of it." },
+  repo: { label: "GitHub repository", hint: "We show its description and languages." },
+  writeup: { label: "Private work", hint: "Describe it; no link or client names needed." },
 };
 
 const GITHUB_REPO = /^https?:\/\/(www\.)?github\.com\/[^/\s]+\/[^/\s]+\/?$/i;

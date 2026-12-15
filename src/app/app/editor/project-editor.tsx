@@ -1,41 +1,30 @@
 "use client";
 
-import { LoaderCircleIcon, RefreshCwIcon } from "lucide-react";
-import { useId, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { capturableUrl, githubRepo } from "@/lib/capture/address";
 import { mediaUrl } from "@/lib/media/url";
-import { PROJECT_KINDS, type Project, type ProjectKind } from "@/lib/profile/schema";
+import type { Project } from "@/lib/profile/schema";
 import { cn } from "@/lib/utils";
 import { captureProject } from "../actions";
-import { TagsField, TextArea, TextField, Toggle } from "./fields";
+import { CaptureButton, useCapture } from "./capture-controls";
+import { TagsField, TextArea, TextField, Toggle, type ItemUpdate } from "./fields";
+import { KindPicker } from "./kind-picker";
 import { ImageField, ImageListField } from "./media-fields";
 
-const KIND_TEXT: Record<ProjectKind, { label: string; link: string; hint: string }> = {
-  site: { label: "Live site", link: "Site address", hint: "We take a screenshot of the page." },
-  repo: { label: "GitHub repository", link: "Repository address", hint: "We show its description and languages." },
-  writeup: { label: "Private work", link: "", hint: "A write-up of work you can't link to." },
-};
+const LINK_LABEL = { site: "Site address", repo: "Repository address" } as const;
 
 /** Everything about one project: its kind, link and capture, story, image and visibility. */
-export function ProjectFields({ p, update }: { p: Project; update: (patch: Partial<Project>) => void }) {
-  const kindName = useId();
-  // The link the current capture is for, so leaving the field only captures a new address.
-  const [capturedFor, setCapturedFor] = useState(p.capturedAt ? p.link : "");
-  const [note, setNote] = useState<string | null>(null);
-  const [capturing, start] = useTransition();
-
-  const capture = (link: string) =>
-    start(async () => {
-      setNote(null);
-      const res = await captureProject(link).catch(() => null);
-      setCapturedFor(link);
-      if (!res) return setNote("Couldn't reach the server. Try Refresh in a moment.");
-      if (!res.ok) return setNote(res.error);
-      const c = res.value;
-      if (c.kind === "repo") update({ repo: c.repo, capturedAt: c.capturedAt, title: p.title || c.title });
-      else update({ shotKey: c.shotKey ?? "", capturedAt: c.capturedAt, title: p.title || c.title });
-    });
+export function ProjectFields({ p, update }: { p: Project; update: ItemUpdate<Project> }) {
+  const { capture, capturing, note, capturedFor } = useCapture(
+    captureProject,
+    (c) =>
+      update((cur) =>
+        c.kind === "repo"
+          ? { repo: c.repo, capturedAt: c.capturedAt, title: cur.title || c.title }
+          : { shotKey: c.shotKey ?? "", capturedAt: c.capturedAt, title: cur.title || c.title },
+      ),
+    p.capturedAt ? p.link : "",
+  );
 
   const linkReady =
     p.kind !== "writeup" &&
@@ -44,35 +33,13 @@ export function ProjectFields({ p, update }: { p: Project; update: (patch: Parti
 
   return (
     <>
-      <fieldset>
-        <legend className="text-small font-semibold">What is it?</legend>
-        <div className="mt-2 grid gap-2 sm:grid-cols-3">
-          {PROJECT_KINDS.map((k) => (
-            <label
-              key={k}
-              className="flex cursor-pointer gap-2.5 border border-rule bg-card p-2.5 transition-colors has-checked:border-ink has-focus-visible:outline-2 has-focus-visible:outline-ink"
-            >
-              <input
-                type="radio"
-                name={kindName}
-                checked={p.kind === k}
-                onChange={() => update({ kind: k })}
-                className="mt-0.5 size-4 shrink-0 accent-ink"
-              />
-              <span>
-                <span className="block text-small font-semibold">{KIND_TEXT[k].label}</span>
-                <span className="block text-caption text-slate">{KIND_TEXT[k].hint}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <KindPicker legend="What is it?" value={p.kind} onChange={(kind) => update({ kind })} />
 
       {p.kind !== "writeup" && (
         <div className="flex flex-col gap-2">
           <div onBlur={() => linkReady && p.link !== capturedFor && capture(p.link)}>
             <TextField
-              label={KIND_TEXT[p.kind].link}
+              label={LINK_LABEL[p.kind]}
               value={p.link}
               onChange={(link) => update({ link })}
               type="url"
@@ -83,26 +50,12 @@ export function ProjectFields({ p, update }: { p: Project; update: (patch: Parti
           </div>
           <CaptureStatus p={p} capturing={capturing} note={note} />
           {linkReady && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="self-start"
+            <CaptureButton
+              capturing={capturing}
+              captured={Boolean(p.capturedAt)}
+              label={p.kind === "repo" ? "Get details" : "Take screenshot"}
               onClick={() => capture(p.link)}
-              disabled={capturing}
-            >
-              {capturing ? (
-                <LoaderCircleIcon className="animate-spin" data-icon="inline-start" aria-hidden />
-              ) : (
-                <RefreshCwIcon data-icon="inline-start" aria-hidden />
-              )}
-              {capturing
-                ? "Capturing…"
-                : p.capturedAt
-                  ? "Refresh"
-                  : p.kind === "repo"
-                    ? "Get details"
-                    : "Take screenshot"}
-            </Button>
+            />
           )}
         </div>
       )}

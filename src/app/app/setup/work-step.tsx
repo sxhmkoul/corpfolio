@@ -2,20 +2,14 @@
 
 import { LoaderCircleIcon, PlusIcon, XIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { TextArea, TextField } from "../editor/fields";
+import { KindPicker } from "../editor/kind-picker";
 import { saveSetupWork, type SetupWork } from "../actions";
 import { SetupSteps } from "./steps";
 
-type Kind = SetupWork["kind"];
 type Item = Required<SetupWork> & { key: string };
-
-const KINDS: { value: Kind; label: string; hint: string }[] = [
-  { value: "site", label: "Live site", hint: "We take a screenshot of it." },
-  { value: "repo", label: "GitHub repository", hint: "We show its description and languages." },
-  { value: "writeup", label: "Private work", hint: "Describe it; no link or client names needed." },
-];
 
 /** The item as the server takes it, without the key that only tells cards apart on screen. */
 const toWork = (i: Item): SetupWork => ({
@@ -144,7 +138,6 @@ function WorkCard({
   onChange: (patch: Partial<Item>) => void;
   onRemove?: () => void;
 }) {
-  const name = useId();
   return (
     <fieldset className="flex flex-col gap-5 border border-rule bg-card p-5 sm:p-6">
       {/* The legend names the group for assistive tech; it must be the fieldset's first child. */}
@@ -161,27 +154,7 @@ function WorkCard({
         )}
       </div>
 
-      <div role="radiogroup" aria-label={`Work ${n}: what is it?`} className="grid gap-2 sm:grid-cols-3">
-        {KINDS.map((k) => (
-          <label
-            key={k.value}
-            className="flex cursor-pointer gap-2.5 border border-rule bg-background p-3 transition-colors has-checked:border-ink has-focus-visible:outline-2 has-focus-visible:outline-ink"
-          >
-            <input
-              type="radio"
-              name={name}
-              value={k.value}
-              checked={item.kind === k.value}
-              onChange={() => onChange({ kind: k.value })}
-              className="mt-0.5 size-4 shrink-0 accent-ink"
-            />
-            <span>
-              <span className="block text-small font-semibold">{k.label}</span>
-              <span className="block text-caption text-slate">{k.hint}</span>
-            </span>
-          </label>
-        ))}
-      </div>
+      <KindPicker legend="What is it?" hideLegend value={item.kind} onChange={(kind) => onChange({ kind })} />
 
       {item.kind === "writeup" ? (
         <>

@@ -21,7 +21,22 @@ import {
 } from "@/lib/profile/schema";
 import { visibleProfile } from "@/lib/profile/views";
 import { updateSettings } from "../actions";
-import { LinesField, ListEditor, Select, TagsField, TextArea, TextField, Toggle, newId } from "./fields";
+import {
+  LinesField,
+  ListEditor,
+  Select,
+  TagsField,
+  TextArea,
+  TextField,
+  Toggle,
+  applyListChange,
+  newId,
+  type ListChange,
+} from "./fields";
+
+/** The profile's top-level lists, each edited with a ListEditor. */
+type ListKey =
+  "highlights" | "experience" | "projects" | "writing" | "services" | "testimonials" | "education" | "certifications";
 import { ProjectFields } from "./project-editor";
 import { SetupChecklist } from "./setup-checklist";
 import { SitePanel } from "./site-panel";
@@ -59,6 +74,11 @@ export function Editor({
   };
 
   const set = <K extends keyof ProfileData>(key: K, value: ProfileData[K]) => setData((d) => ({ ...d, [key]: value }));
+  /** Saves a list editor's change against the list as it is when the change lands. */
+  const setList =
+    <K extends ListKey>(key: K) =>
+    (change: ListChange<ProfileData[K][number]>) =>
+      setData((d) => ({ ...d, [key]: applyListChange(change, d[key] as ProfileData[K][number][]) }));
   const setBasics = (patch: Partial<ProfileData["basics"]>) =>
     setData((d) => ({ ...d, basics: { ...d.basics, ...patch } }));
   const b = data.basics;
@@ -187,7 +207,9 @@ export function Editor({
             />
             <ListEditor
               items={b.links}
-              onChange={(links) => setBasics({ links })}
+              onChange={(change) =>
+                setData((d) => ({ ...d, basics: { ...d.basics, links: applyListChange(change, d.basics.links) } }))
+              }
               max={8}
               addLabel="Add a link"
               makeItem={() => ({ id: newId(), label: "", url: "" })}
@@ -221,7 +243,7 @@ export function Editor({
           >
             <ListEditor
               items={data.highlights}
-              onChange={(v) => set("highlights", v)}
+              onChange={setList("highlights")}
               max={3}
               addLabel="Add a highlight"
               makeItem={() => ({ id: newId(), value: "", label: "" })}
@@ -250,7 +272,7 @@ export function Editor({
           <Group id="group-experience" title="Experience">
             <ListEditor
               items={data.experience}
-              onChange={(v) => set("experience", v)}
+              onChange={setList("experience")}
               max={20}
               addLabel="Add a role"
               makeItem={() => ({
@@ -334,7 +356,7 @@ export function Editor({
           >
             <ListEditor
               items={data.projects}
-              onChange={(v) => set("projects", v)}
+              onChange={setList("projects")}
               max={12}
               addLabel="Add a project"
               makeItem={() => projectSchema.parse({ id: newId(), kind: "site" })}
@@ -350,7 +372,7 @@ export function Editor({
           >
             <ListEditor
               items={data.writing}
-              onChange={(v) => set("writing", v)}
+              onChange={setList("writing")}
               max={12}
               addLabel="Add a link"
               makeItem={() => writingSchema.parse({ id: newId() })}
@@ -366,7 +388,7 @@ export function Editor({
           >
             <ListEditor
               items={data.services}
-              onChange={(v) => set("services", v)}
+              onChange={setList("services")}
               max={8}
               addLabel="Add a service"
               makeItem={() => ({ id: newId(), name: "", description: "", startingPrice: "", turnaround: "" })}
@@ -404,7 +426,7 @@ export function Editor({
           <Group id="group-testimonials" title="Testimonials">
             <ListEditor
               items={data.testimonials}
-              onChange={(v) => set("testimonials", v)}
+              onChange={setList("testimonials")}
               max={10}
               addLabel="Add a testimonial"
               makeItem={() => ({ id: newId(), quote: "", name: "", role: "", company: "" })}
@@ -439,7 +461,7 @@ export function Editor({
           <Group id="group-education" title="Education and certifications">
             <ListEditor
               items={data.education}
-              onChange={(v) => set("education", v)}
+              onChange={setList("education")}
               max={8}
               addLabel="Add education"
               makeItem={() => ({ id: newId(), school: "", degree: "", start: "", end: "" })}
@@ -469,7 +491,7 @@ export function Editor({
             />
             <ListEditor
               items={data.certifications}
-              onChange={(v) => set("certifications", v)}
+              onChange={setList("certifications")}
               max={12}
               addLabel="Add a certification"
               makeItem={() => ({ id: newId(), name: "", issuer: "", year: "" })}

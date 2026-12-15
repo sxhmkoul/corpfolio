@@ -171,6 +171,19 @@ export function Toggle({
   );
 }
 
+/**
+ * Changes one list item: a patch, or a function of the item as it is now. The function form is for
+ * results that arrive after a wait, so they merge with whatever the owner typed meanwhile.
+ */
+export type ItemUpdate<T> = (patch: Partial<T> | ((current: T) => Partial<T>)) => void;
+
+/** A new list, or a function of the list as it is when the change lands. */
+export type ListChange<T> = T[] | ((current: T[]) => T[]);
+
+/** Applies a ListChange to the current list. */
+export const applyListChange = <T,>(change: ListChange<T>, current: T[]): T[] =>
+  typeof change === "function" ? change(current) : change;
+
 /** A list of items with add, remove (undoable) and reorder. */
 export function ListEditor<T extends { id: string }>({
   items,
@@ -182,14 +195,19 @@ export function ListEditor<T extends { id: string }>({
   render,
 }: {
   items: T[];
-  onChange: (items: T[]) => void;
+  onChange: (change: ListChange<T>) => void;
   max: number;
   addLabel: string;
   makeItem: () => T;
   itemTitle: (item: T, index: number) => string;
-  render: (item: T, update: (patch: Partial<T>) => void) => ReactNode;
+  render: (item: T, update: ItemUpdate<T>) => ReactNode;
 }) {
-  const update = (i: number, patch: Partial<T>) => onChange(items.map((it, j) => (j === i ? { ...it, ...patch } : it)));
+  // Applied to the list as it is when the update lands, so a capture that returns after a wait
+  // doesn't undo what the owner typed meanwhile.
+  const update = (id: string, patch: Parameters<ItemUpdate<T>>[0]) =>
+    onChange((current) =>
+      current.map((it) => (it.id === id ? { ...it, ...(typeof patch === "function" ? patch(it) : patch) } : it)),
+    );
   const move = (i: number, d: -1 | 1) => {
     const next = [...items];
     [next[i], next[i + d]] = [next[i + d]!, next[i]!];
@@ -228,7 +246,7 @@ export function ListEditor<T extends { id: string }>({
               <XIcon />
             </Button>
           </div>
-          <div className="flex flex-col gap-4 p-3.5">{render(item, (patch) => update(i, patch))}</div>
+          <div className="flex flex-col gap-4 p-3.5">{render(item, (patch) => update(item.id, patch))}</div>
         </div>
       ))}
       {items.length < max ? (
