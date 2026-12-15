@@ -352,8 +352,8 @@ const hexColor = z
 /** The curated font pairings a site can use instead of its theme's own face. Faces live in the site's font modules. */
 export const FONT_PAIRING_KEYS = [
   "newsreader-inter",
-  "dm-serif",
-  "instrument",
+  "fraunces",
+  "archivo",
   "space-grotesk",
   "barlow-condensed",
   "plex-mono",

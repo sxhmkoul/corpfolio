@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { contrast } from "@/lib/card-look";
-import { designSchema, profileDataSchema, TEMPLATE_KEYS } from "@/lib/profile/schema";
+import { designSchema, FONT_PAIRING_KEYS, profileDataSchema, TEMPLATE_KEYS } from "@/lib/profile/schema";
+import { FONT_PAIRINGS } from "@/components/site/font-pairings";
 import { contrastIssues, fixColor, resolveTheme, THEMES } from "@/components/site/themes";
 
 vi.mock("@/lib/fonts", () => {
@@ -106,5 +107,23 @@ describe("designSchema", () => {
 
   it("gives a stored profile without a design the defaults", () => {
     expect(profileDataSchema.parse({}).design).toEqual({ colors: {}, corners: "square", density: "airy" });
+  });
+});
+
+describe("font pairings", () => {
+  it("points the display and body faces at the chosen pairing", () => {
+    const out = v("ledger", { font: "fraunces" });
+    expect(out["--site-display"]).toBe(`var(${FONT_PAIRINGS.fraunces.display})`);
+    expect(out["--site-body"]).toBe(`var(${FONT_PAIRINGS.fraunces.body})`);
+  });
+
+  it.each(FONT_PAIRING_KEYS)("resolves %s", (key) => {
+    const out = v("minimal", { font: key });
+    expect(out["--site-display"]).toBe(`var(${FONT_PAIRINGS[key].display})`);
+    expect(out["--site-body"]).toBe(`var(${FONT_PAIRINGS[key].body})`);
+  });
+
+  it("keeps the theme's own faces with no pairing chosen", () => {
+    expect(v("studio")["--site-display"]).toBe("var(--font-studio)");
   });
 });

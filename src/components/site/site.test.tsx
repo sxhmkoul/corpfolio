@@ -22,6 +22,7 @@ vi.mock("@/lib/fonts", () => {
     plexCondensed: font("f-ledger"),
   };
 });
+vi.mock("./site-fonts", () => ({ siteFontClasses: "f-pairings" }));
 
 const ctx = (data: ProfileData, opts: { view?: "recruiter" | "client"; showConfidential?: boolean } = {}) => ({
   profile: visibleProfile(data, opts.view ?? "recruiter", { showConfidential: opts.showConfidential }),

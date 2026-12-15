@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { contrast, hexToOklab, mixOklab, oklabToHex } from "@/lib/card-look";
 import { newsreader, plexCondensed, syne } from "@/lib/fonts";
 import type { HeadingWeight, SiteDesign, TemplateKey } from "@/lib/profile/schema";
+import { FONT_PAIRINGS } from "./font-pairings";
 
 /**
  * A theme is a set of CSS variables on the site root: colours, faces and the hero's type. Section
@@ -148,6 +149,11 @@ export function resolveTheme(template: TemplateKey, design: SiteDesign): Theme {
     ...SHAPE.density[design.density],
   };
   if (design.headingWeight) out["--site-display-weight"] = HEADING_WEIGHT_VALUES[design.headingWeight];
+  const pairing = design.font && FONT_PAIRINGS[design.font];
+  if (pairing) {
+    out["--site-display"] = `var(${pairing.display})`;
+    out["--site-body"] = `var(${pairing.body})`;
+  }
 
   const { bg: bgSet, ink: inkSet, accent: accentSet } = design.colors;
   if (bgSet || inkSet || accentSet) {

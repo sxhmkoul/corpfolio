@@ -5,6 +5,7 @@ import { SECTIONS } from "./registry";
 import { SiteFooter } from "./sections/footer";
 import { SiteHeader } from "./sections/header";
 import { Hero } from "./sections/hero";
+import { siteFontClasses } from "./site-fonts";
 import { resolveTheme } from "./themes";
 import type { SiteContext } from "./types";
 import { display, muted } from "./ui";
@@ -23,6 +24,7 @@ export function Site({ theme, ...ctx }: SiteContext & { theme: TemplateKey }) {
       style={t.vars}
       className={cn(
         t.fonts,
+        siteFontClasses,
         // Owner-typed text can hold long unbroken strings (emails, URLs): wrap them instead of
         // pushing the page sideways on a phone.
         "min-h-screen bg-(--site-bg) font-(family-name:--site-body) text-(length:--site-body-size) [overflow-wrap:anywhere] text-(--site-ink) selection:bg-(--site-ink) selection:text-(--site-bg)",
