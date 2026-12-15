@@ -1,11 +1,12 @@
 # Corpfolio
 
-One profile for job seekers and freelancers. Fill it in once and get:
+For people with real work and no website. Import a résumé, add two or three things you made, and get the same day:
 
-- a page at a short link (`/your-name`), in one of three templates;
-- a free PDF résumé generated from the same data;
-- a business card: a QR code that opens your page in any phone browser, plus a "Save contact" vCard;
-- private links per recruiter or client, with open tracking, expiry and an off switch. They can show confidential (NDA) work to that one reader.
+- a portfolio site at a short link (`/your-name`), built from sections you can reorder, hide and restyle, in one of three themes. Live sites show as screenshots, GitHub repositories with their description and languages, and private work as a write-up;
+- your business card as the link's preview image in WhatsApp, LinkedIn and Slack, and as a QR code that opens the same link;
+- a free PDF résumé generated from the same data, plus a "Save contact" vCard;
+- private links per recruiter or client, with open tracking, expiry and an off switch. They can show confidential (NDA) work to that one reader;
+- an address that keeps working: change it and the old one forwards to the new one forever.
 
 Why it's built this way: see `reports/Portfolio sharing pain points and competitors.md` (research) and `docs/SPEC.md` (product spec).
 
@@ -18,7 +19,20 @@ npm run dev
 
 Open http://localhost:3000. With no Supabase keys, the app runs in **local mode**: one built-in account, data saved to `.data/db.json` (or `$CORPFOLIO_DATA_DIR/db.json`). A production build refuses to start in local mode unless `CORPFOLIO_LOCAL_MODE=1` is set, so a deploy with missing keys fails loudly instead of writing to disk.
 
-New profiles start **unpublished**. Sign in, fill the setup checklist in the editor (`/app/profile`) and press Publish.
+New profiles start **unpublished**. Sign in, choose your link, import a PDF (or skip), add your work (or skip), then press Publish in the editor (`/app/profile`).
+
+### Outside services
+
+Each one is optional; the app runs without any of them.
+
+| Variable                  | What it turns on                                                            | Without it                                                      |
+| ------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `ANTHROPIC_API_KEY`       | Résumé and LinkedIn PDF import, read by Claude (up to 10 a day per account) | The setup says import isn't set up and goes on to the next step |
+| `MICROLINK_API_KEY`       | Microlink's paid plan for screenshots and link previews                     | Microlink's free tier, about 25 captures a day                  |
+| `GITHUB_TOKEN`            | 5,000 repository lookups an hour                                            | GitHub's anonymous limit, 60 an hour                            |
+| `CORPFOLIO_FAKE_SERVICES` | `1` returns fixed captures and imports with no network (tests use this)     | Real calls                                                      |
+
+Corpfolio never fetches owners' links from its own server: Microlink and GitHub do, so a pasted address can't reach the server's private network. PDFs are sent to Claude to read and are never stored.
 
 ## Scripts
 
@@ -37,12 +51,12 @@ CI (`.github/workflows/ci.yml`) runs all of it, e2e included, on every push and 
 
 ## Design
 
-`DESIGN.md` is the design system (tokens, components, rules); `PRODUCT.md` is the UX spec. Tokens live in `src/app/globals.css`. App chrome uses only those tokens and the shadcn/ui components in `src/components/ui`; the three public templates keep their own palettes.
+`DESIGN.md` is the design system (tokens, components, rules); `PRODUCT.md` is the UX spec. Tokens live in `src/app/globals.css`. App chrome uses only those tokens and the shadcn/ui components in `src/components/ui`; the public site's three themes set their own colours and fonts in `src/components/site/themes.ts`.
 
 ## Real accounts (Supabase)
 
 1. Create a Supabase project.
-2. Run `supabase/migrations/20261213000000_init.sql` in the SQL editor (or `supabase db push`).
+2. Run every file in `supabase/migrations/`, oldest first, in the SQL editor (or `supabase db push`). They create the tables, the old-address history, the import log and a public-read `media` storage bucket for screenshots and uploaded images (PNG, JPEG or WebP, up to 5 MB). In local mode the same images go to `.data/uploads/`.
 3. In Authentication, enable email sign-in and (optionally) Google, and add `http://localhost:3000/auth/callback` and your production `/auth/callback` URL to the redirect allow list.
 4. Copy `.env.example` to `.env.local` and fill in the URL, publishable key and secret key.
 
@@ -55,8 +69,11 @@ All database access goes through the server with the secret key. The tables have
 | `src/lib/profile/schema.ts` | The profile document (Zod). Everything else is generated from it. |
 | `src/lib/profile/views.ts`  | Recruiter / client views, confidential filtering, phone hiding.   |
 | `src/lib/store/`            | Storage: Supabase, or the local JSON file.                        |
-| `src/components/templates/` | Minimal, Studio and Ledger templates.                             |
+| `src/components/site/`      | The public site: themes, and each section with its layouts.       |
+| `src/lib/capture/`          | Screenshots (Microlink) and repository details (GitHub).          |
+| `src/lib/import/`           | PDF import: Claude extraction, then filling only empty fields.    |
+| `src/lib/og/`               | The business card drawn as the link-preview image.                |
 | `src/lib/pdf/resume.tsx`    | The ATS-friendly PDF.                                             |
 | `src/app/[username]/`       | Public page, PDF, vCard, link-preview image, private links.       |
-| `src/app/app/`              | Signed-in area: editor, private links, card, settings.            |
+| `src/app/app/`              | Signed-in area: setup, editor, private links, card, settings.     |
 | `archive/angular-v0/`       | The earlier Angular attempt, kept for reference.                  |
