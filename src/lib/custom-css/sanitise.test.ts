@@ -66,3 +66,28 @@ describe("sanitiseCss", () => {
     expect(ok("a{color:red}").version).toBeGreaterThan(0);
   });
 });
+
+describe("a sheet being typed", () => {
+  const sheet = `:scope {
+  --site-accent: #e8b04a;
+  --gap: clamp(1rem, 3vw, 2rem);
+}
+[data-section="projects"] [data-part="tile"]:hover {
+  transform: translateY(-2px) rotate(1deg);
+  background: url(/media/${OWN_KEY}) center / cover, linear-gradient(135deg, #0b1f3a, #14305a);
+}
+@media (width >= 40rem) {
+  [data-part="button"] { padding-inline: 2rem; content: "a < b"; }
+}
+/* done */`;
+
+  // Autosave fires while the owner is mid-word, so no half-typed sheet may be refused.
+  it("is accepted at every point, never refused as unreadable", () => {
+    const refused: string[] = [];
+    for (let i = 0; i <= sheet.length; i++) {
+      const r = sanitiseCss(sheet.slice(0, i), OWNER);
+      if (!r.ok) refused.push(JSON.stringify(sheet.slice(0, i).slice(-30)));
+    }
+    expect(refused).toEqual([]);
+  });
+});

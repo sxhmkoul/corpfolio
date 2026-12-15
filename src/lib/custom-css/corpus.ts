@@ -116,4 +116,12 @@ export const CORPUS: CorpusCase[] = [
     dropped: [],
     survives: ["@media (width < 600px)", "@container (width < 30rem)"],
   },
+  {
+    // What a half-typed line looks like when the autosave fires. Empty is invalid CSS, so it is dropped and
+    // listed; an empty custom property is valid and stays.
+    name: "empty values",
+    css: "a {\n  color: ;\n  width:  ;\n  height: 1px;\n  --x: ;\n}",
+    dropped: ["color", "width"],
+    survives: ["height: 1px", "--x"],
+  },
 ];

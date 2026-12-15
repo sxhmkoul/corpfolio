@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type ComponentProps } from "react";
 import { ArrowDownIcon, ArrowUpIcon, EyeOffIcon, PlusIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,6 +12,7 @@ import {
 } from "@/lib/profile/schema";
 import type { SiteLook } from "@/lib/profile/site-look";
 import { addSection, moveSection } from "./site-order";
+import { CustomCssPanel } from "./custom-css-panel";
 import { ThemeEditor } from "./theme-editor";
 
 type Sections = ProfileData["site"]["sections"];
@@ -26,11 +27,13 @@ export function SitePanel({
   onChange,
   look,
   onLook,
+  customCss,
 }: {
   sections: Sections;
   onChange: (sections: Sections) => void;
   look: SiteLook;
   onLook: (look: SiteLook) => void;
+  customCss: ComponentProps<typeof CustomCssPanel>;
 }) {
   const shown = sections.filter((s) => !s.hidden);
   const hidden = sections.filter((s) => s.hidden);
@@ -78,6 +81,8 @@ export function SitePanel({
           </ul>
         </div>
       )}
+
+      <CustomCssPanel {...customCss} />
     </div>
   );
 }

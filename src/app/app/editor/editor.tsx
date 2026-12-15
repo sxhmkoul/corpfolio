@@ -52,6 +52,7 @@ export function Editor({
   updatedAt,
   published: initiallyPublished,
   template,
+  customCssAllowed,
 }: {
   initial: ProfileData;
   template: TemplateKey;
@@ -59,11 +60,13 @@ export function Editor({
   host: string;
   updatedAt: string;
   published: boolean;
+  /** False when custom CSS is turned off for every site. */
+  customCssAllowed: boolean;
 }) {
   const [data, setData] = useState(initial);
   const [published, setPublished] = useState(initiallyPublished);
   const [look, setLook] = useState<SiteLook>({ template, design: initial.design });
-  const { frame: previewFrame, postLook, onLoad: onPreviewLoad } = usePreviewChannel();
+  const { frame: previewFrame, postLook, postCss, onLoad: onPreviewLoad } = usePreviewChannel();
   // The preview follows the theme as it is on screen, without reloading.
   useEffect(() => postLook(look), [look, postLook]);
   const [previewView, setPreviewView] = useState<ViewKey>("recruiter");
@@ -130,6 +133,12 @@ export function Editor({
               onChange={(sections) => set("site", { ...data.site, sections })}
               look={look}
               onLook={setLook}
+              customCss={{
+                initial: initial.customCss,
+                allowed: customCssAllowed,
+                siteHref: published ? `/${username}?css=off` : "/preview?css=off",
+                onCss: postCss,
+              }}
             />
           </Group>
 

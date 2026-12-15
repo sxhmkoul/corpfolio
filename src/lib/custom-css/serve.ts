@@ -8,6 +8,9 @@ import type { ProfileData } from "@/lib/profile/schema";
  */
 export const SANITISER_VERSION = 1;
 
+/** The most CSS an owner can save. The editor counts against it; the sanitiser enforces it. */
+export const MAX_CSS_BYTES = 16 * 1024;
+
 /**
  * Owner CSS in its own cascade layer, scoped to the site root and stopping at the business card. The server
  * render and the editor's live preview both use this, so the two apply owner CSS the same way.

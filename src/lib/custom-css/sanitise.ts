@@ -2,7 +2,7 @@ import "server-only";
 import { transform, type Visitor } from "lightningcss";
 import { MEDIA_BASE, mediaUrl } from "@/lib/media/url";
 import { isMediaKey, mediaFolder } from "@/lib/media/validate";
-import { SANITISER_VERSION } from "./serve";
+import { MAX_CSS_BYTES, SANITISER_VERSION } from "./serve";
 
 /**
  * Turns an owner's CSS into CSS that is safe to serve on their site, and says what it dropped and why.
@@ -13,7 +13,7 @@ import { SANITISER_VERSION } from "./serve";
  * declaration they sit in, and the declaration is removed when it is left.
  */
 
-export const MAX_CSS_BYTES = 16 * 1024;
+export { MAX_CSS_BYTES };
 
 export type CssDiagnostic = { line: number; item: string; reason: string };
 export type SanitiseResult =
@@ -77,6 +77,17 @@ function propertyName(d: { property: string; value: unknown }): string {
   if (d.property === "custom") return v.name ?? "custom";
   if (d.property === "unparsed") return v.propertyId?.property ?? "unparsed";
   return d.property;
+}
+
+/**
+ * A property with nothing after its colon. CSS treats it as invalid and browsers drop it, and the parser
+ * would keep adding whitespace to it on every pass, so it is dropped here and listed instead. An empty custom
+ * property is valid CSS and stays.
+ */
+function isBlank(d: { property: string; value: unknown }): boolean {
+  if (d.property !== "unparsed") return false;
+  const tokens = (d.value as { value: { type: string; value?: { type: string } }[] }).value;
+  return tokens.every((t) => t.type === "token" && t.value?.type === "white-space");
 }
 
 /** Escapes "<" in strings and token lists, so the output can never close the style element it sits in. */
@@ -146,6 +157,7 @@ function pass(source: string, ownerId: string) {
       inDeclaration = true;
       blocked = null;
       const name = propertyName(d);
+      if (isBlank(d)) block(REASON.invalid);
       if (BLOCKED_PROPERTIES.has(name) || name.startsWith("-ms-")) block(REASON.unsupported);
     },
     DeclarationExit(d) {

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
-import { displayHost } from "@/lib/config";
+import { customCssAllowed, displayHost } from "@/lib/config";
 import { store } from "@/lib/store";
 import { Editor } from "../editor/editor";
 import { EditorSkeleton } from "../skeletons";
@@ -28,6 +28,7 @@ async function ProfileLoader() {
       updatedAt={profile.updatedAt}
       published={profile.published}
       template={profile.template}
+      customCssAllowed={customCssAllowed()}
     />
   );
 }
