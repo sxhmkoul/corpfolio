@@ -9,6 +9,7 @@ import {
   type TemplateKey,
 } from "@/lib/profile/schema";
 import { visibleProfile } from "@/lib/profile/views";
+import { SITE_HOOKS } from "./hooks";
 import { tileImage } from "./project-media";
 import { Site } from "./site";
 
@@ -237,5 +238,55 @@ describe("project tiles", () => {
     const html = render(d);
     expect(html).toContain("On ledgers");
     expect(html).toContain('href="https://blog.example/post"');
+  });
+
+  describe("containment and hooks", () => {
+    const everything = withSite(
+      sampleProfile,
+      SECTION_KEYS.map((k) => [k] as [string]),
+    );
+
+    it.each(SITE_HOOKS.selectors.filter((h) => h.selector !== ":scope").map((h) => h.selector))(
+      "renders markup for the hook %s",
+      (selector) => {
+        const [, attr, value] = /^\[([a-z-]+)="([a-z]+)"\]$/.exec(selector)!;
+        expect(render(everything)).toContain(`${attr}="${value}"`);
+      },
+    );
+
+    it("keeps the recipient note outside the owner's scope but inside the themed wrapper", () => {
+      const html = renderToStaticMarkup(
+        <Site theme="minimal" {...ctx(sampleProfile)} recipientNote="Sent privately to Acme." />,
+      );
+      const note = html.indexOf("Sent privately to Acme.");
+      const wrapper = html.indexOf("--site-rule");
+      const root = html.indexOf("data-site-root");
+      expect(wrapper).toBeGreaterThan(-1);
+      expect(wrapper).toBeLessThan(note);
+      expect(note).toBeLessThan(root);
+    });
+
+    it("puts the base colours and fonts on the scope root, not the page wrapper", () => {
+      const html = render(sampleProfile);
+      const root = /<div data-site-root[^>]*class="([^"]*)"/.exec(html)![1]!;
+      expect(root).toContain("text-(--site-ink)");
+      expect(root).toContain("font-(family-name:--site-body)");
+      const wrapper = /<div data-theme="minimal"[^>]*class="([^"]*)"/.exec(html)![1]!;
+      expect(wrapper).not.toContain("text-(--site-ink)");
+    });
+
+    it("renders the business card inside its own part, reading no site variables (AE6)", () => {
+      const html = render(withSite(sampleProfile, [["contact", "card"]]));
+      const start = html.indexOf('data-part="card"');
+      expect(start).toBeGreaterThan(-1);
+      // The card part ends where the contact links beside it begin.
+      const card = html.slice(start, html.indexOf('<div class="flex flex-col gap-6">', start));
+      expect(card).toContain("Tap or swipe the card");
+      expect(card).not.toContain("--site-");
+    });
+
+    it("still reads section order after the new attributes", () => {
+      expect(sectionOrder(render(withSite(sampleProfile, [["skills"], ["projects"]])))).toEqual(["skills", "projects"]);
+    });
   });
 });

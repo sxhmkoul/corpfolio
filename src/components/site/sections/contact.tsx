@@ -50,15 +50,18 @@ export function Contact({ ctx, layout }: SectionProps) {
   if (layout === "simple") return ways;
   return (
     <div className="grid items-center gap-10 md:grid-cols-[minmax(0,26rem)_1fr] md:gap-16">
-      <BusinessCard
-        name={b.name || ctx.username}
-        headline={b.headline}
-        host={ctx.card.host}
-        qrSvg={ctx.card.qrSvg}
-        details={ctx.card.details}
-        look={ctx.profile.data.card}
-        className="[&>p]:text-(--site-muted)"
-      />
+      {/* Owner CSS stops at this part (its @scope limit), and nothing inside reads a site variable. */}
+      <div data-part="card" style={{ color: ctx.cardCaption }}>
+        <BusinessCard
+          name={b.name || ctx.username}
+          headline={b.headline}
+          host={ctx.card.host}
+          qrSvg={ctx.card.qrSvg}
+          details={ctx.card.details}
+          look={ctx.profile.data.card}
+          className="[&>p]:text-current"
+        />
+      </div>
       {ways}
     </div>
   );

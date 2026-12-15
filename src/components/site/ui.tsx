@@ -13,6 +13,7 @@ export const link =
 export function SiteButton({ className, primary, ...props }: ComponentProps<"a"> & { primary?: boolean }) {
   return (
     <a
+      data-part="button"
       {...props}
       className={cn(
         "inline-flex min-h-11 items-center justify-center rounded-(--site-radius) px-5 text-[0.95rem] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--site-ink)",
@@ -28,7 +29,10 @@ export function SiteButton({ className, primary, ...props }: ComponentProps<"a">
 /** A tag or language, as a plain bordered label. */
 export function Tag({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded-(--site-radius) border border-(--site-rule) px-2 py-0.5 text-[0.85rem] text-(--site-muted)">
+    <span
+      data-part="tag"
+      className="rounded-(--site-radius) border border-(--site-rule) px-2 py-0.5 text-[0.85rem] text-(--site-muted)"
+    >
       {children}
     </span>
   );

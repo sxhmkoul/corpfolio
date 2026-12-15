@@ -19,6 +19,7 @@ export function Hero({ ctx }: { ctx: SiteContext }) {
     <section
       id="top"
       aria-label="Introduction"
+      data-section="hero"
       className="pt-[calc(var(--site-section-y)*0.875)] pb-(--site-section-y) sm:py-[calc(var(--site-section-y)*1.5)]"
     >
       <h1

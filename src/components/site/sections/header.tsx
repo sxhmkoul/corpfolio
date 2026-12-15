@@ -10,7 +10,7 @@ export function SiteHeader({ ctx }: { ctx: SiteContext }) {
   const nav = sections.filter((k): k is Exclude<SectionKey, "contact"> => k !== "contact").slice(0, 5);
   const contactHref = sections.includes("contact") ? "#contact" : b.email ? `mailto:${b.email}` : null;
   return (
-    <header className="border-b border-(--site-rule)">
+    <header data-section="header" className="border-b border-(--site-rule)">
       <div className="mx-auto flex max-w-(--site-max) items-center justify-between gap-6 px-5 py-4 sm:px-8">
         <a href="#top" className={`${display} min-w-0 truncate text-[1.15rem]`}>
           {b.name || ctx.username}

@@ -10,6 +10,8 @@ export type SiteContext = {
   card: { qrSvg: string; host: string; details: string[] };
   /** Set on private links: tells the reader the link is private and opens are counted. */
   recipientNote?: string;
+  /** The business card hint's colour, fixed from the resolved theme so owner CSS cannot change it. */
+  cardCaption?: string;
 };
 
 export type SectionProps = { ctx: SiteContext; layout: string };

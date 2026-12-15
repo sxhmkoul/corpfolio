@@ -158,13 +158,16 @@ export function ProjectTile({ p }: { p: Project }) {
   );
   if (!hasPicture) {
     return (
-      <article className="flex min-h-56 flex-col justify-between gap-6 rounded-(--site-radius) border border-(--site-rule) bg-(--site-surface) p-6 sm:p-8">
+      <article
+        data-part="tile"
+        className="flex min-h-56 flex-col justify-between gap-6 rounded-(--site-radius) border border-(--site-rule) bg-(--site-surface) p-6 sm:p-8"
+      >
         {body}
       </article>
     );
   }
   return (
-    <article className="flex flex-col gap-4">
+    <article data-part="tile" className="flex flex-col gap-4">
       <ProjectPicture p={p} className="aspect-[16/10]" />
       {body}
     </article>
