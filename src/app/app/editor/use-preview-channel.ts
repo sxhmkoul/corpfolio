@@ -32,7 +32,6 @@ export function usePreviewChannel() {
     post(frame, { kind: "css", css });
   }, []);
 
-  /** Sends the look and CSS the editor is showing, for a preview that has just loaded. */
   const replay = useCallback(() => {
     if (last.current.look) postLookTo(frame, last.current.look);
     if (last.current.css !== undefined) post(frame, { kind: "css", css: last.current.css });

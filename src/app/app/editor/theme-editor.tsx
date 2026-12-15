@@ -33,11 +33,12 @@ const option =
   "border border-rule bg-card text-ink transition-colors hover:border-rule-strong focus-visible:outline-2 focus-visible:outline-offset-2 aria-pressed:border-ink aria-pressed:ring-1 aria-pressed:ring-ink";
 const segment = "px-3 aria-pressed:bg-ink aria-pressed:text-background";
 
-/** A starter theme as the editor draws it: its resolved colours and display face, so a swatch can't drift from the site. */
-function swatch(template: TemplateKey) {
-  const v = resolveTheme(template, NO_CHANGES).vars as Record<string, string>;
-  return { bg: v["--site-bg"]!, ink: v["--site-ink"]!, font: v["--site-display"]! };
-}
+const SWATCHES = Object.fromEntries(
+  TEMPLATE_KEYS.map((t) => {
+    const v = resolveTheme(t, NO_CHANGES).vars as Record<string, string>;
+    return [t, { bg: v["--site-bg"]!, ink: v["--site-ink"]!, font: v["--site-display"]! }];
+  }),
+) as Record<TemplateKey, { bg: string; ink: string; font: string }>;
 
 /**
  * The site's look: starter theme, then the owner's changes to it. Changes show at once and save on their own.
@@ -50,10 +51,8 @@ export function ThemeEditor({ look, onLook }: { look: SiteLook; onLook: (look: S
   useLeaveGuard(status === "saving");
   /** The look on screen, updated at once, so a delayed callback never works from an old render. */
   const current = useRef(look);
-  /** The last look the server confirmed. Failures return to it. */
   const stored = useRef(look);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  /** A colour or shape change waiting for its save to fire. */
   const pending = useRef<SiteDesign | null>(null);
   /** Counts changes, so only the newest save may say "Saved" or roll the controls back. */
   const latest = useRef(0);
@@ -63,7 +62,6 @@ export function ThemeEditor({ look, onLook }: { look: SiteLook; onLook: (look: S
     onLook(next);
   };
 
-  /** Drops a change that hasn't been sent, and makes any response still on its way stale. */
   const cancelPending = () => {
     clearTimeout(timer.current);
     pending.current = null;
@@ -110,7 +108,6 @@ export function ThemeEditor({ look, onLook }: { look: SiteLook; onLook: (look: S
     });
   };
 
-  /** A switch or reset: shown at once, stored with the server's rules, and undoable for a few seconds. */
   const replaceLook = (next: SiteLook, store: () => ReturnType<typeof resetDesign>, message: string) => {
     const n = cancelPending();
     show(next);
@@ -142,7 +139,6 @@ export function ThemeEditor({ look, onLook }: { look: SiteLook; onLook: (look: S
 
   const resetAll = () => replaceLook(designReset(current.current.template), () => resetDesign(), "Theme reset");
 
-  // Leaving the screen must not drop a change that hasn't been sent yet.
   useEffect(
     () => () => {
       clearTimeout(timer.current);
@@ -181,7 +177,7 @@ export function ThemeEditor({ look, onLook }: { look: SiteLook; onLook: (look: S
         <p className="mt-0.5 text-caption text-slate">Where your site starts. Your content stays the same.</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
           {TEMPLATE_KEYS.map((t) => {
-            const s = swatch(t);
+            const s = SWATCHES[t];
             const selected = template === t;
             return (
               <button
@@ -279,7 +275,7 @@ export function ThemeEditor({ look, onLook }: { look: SiteLook; onLook: (look: S
               onClick={() => changeDesign({ ...design, font: undefined })}
               className={cn(option, "flex flex-col items-start gap-1 px-3 py-2.5 text-left")}
             >
-              <span className="text-title leading-none" style={{ fontFamily: swatch(template).font }}>
+              <span className="text-title leading-none" style={{ fontFamily: SWATCHES[template].font }}>
                 Aa
               </span>
               <span className="text-small">{TEMPLATE_INFO[template].name}&apos;s own</span>
@@ -343,7 +339,6 @@ export function ThemeEditor({ look, onLook }: { look: SiteLook; onLook: (look: S
   );
 }
 
-/** A segmented choice. Pressing the chosen segment again keeps it, so a choice can't end up empty. */
 function Choice({
   className,
   label,

@@ -2,16 +2,13 @@ import { resolveTheme } from "@/components/site/themes";
 import { wrapOwnerCss } from "@/lib/custom-css/serve";
 import { parseSiteLook } from "@/lib/profile/site-look";
 
-/** What the editor tells its preview: the theme as it is on screen, or the owner CSS to show (null: none). */
 export type PreviewMessage = { kind: "look"; template: unknown; design: unknown } | { kind: "css"; css: string | null };
 
 export type PreviewUpdate =
   { kind: "look"; theme: string; vars: Record<string, string> } | { kind: "css"; css: string | null };
 
-/** The preview saying its listener is in place, so the editor can send what it is showing. */
 export const PREVIEW_READY = { kind: "ready" } as const;
 
-/** Whether a message is the preview frame announcing it is ready: same origin, from that frame's own window. */
 export function isPreviewReady(
   event: { origin: string; source: unknown; data: unknown },
   editor: { origin: string; frame: unknown },
@@ -58,7 +55,6 @@ export function readPreviewMessage(
   return null;
 }
 
-/** The text of the owner style element for a sheet; empty when there is none. Each message replaces the last. */
 export function ownerStyleText(css: string | null): string {
   return css ? wrapOwnerCss(css) : "";
 }

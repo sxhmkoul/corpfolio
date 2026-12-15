@@ -28,12 +28,10 @@ export function ownerCssFor(data: ProfileData, { cssOff }: { cssOff: boolean }):
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-/** Whether a page was asked to show without the owner's custom CSS. */
 export function wantsCssOff(params: SearchParams): boolean {
   return params.css === "off";
 }
 
-/** The same page with custom CSS: its path and every query value except css=off. */
 export function styledHref(path: string, params: SearchParams): string {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (k !== "css" && typeof v === "string") q.set(k, v);

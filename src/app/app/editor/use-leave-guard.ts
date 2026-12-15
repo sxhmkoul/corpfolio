@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 
-/** Asks the browser to confirm leaving the page while `active`: something typed or picked hasn't reached the server. */
 export function useLeaveGuard(active: boolean) {
   useEffect(() => {
     if (!active) return;

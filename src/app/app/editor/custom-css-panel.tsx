@@ -6,8 +6,8 @@ import { SITE_HOOKS } from "@/components/site/hooks";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { cssBytes, imageUrl, insertAt, notSavedMessage, overLimit, usage } from "@/lib/custom-css/panel";
-import { MAX_CSS_BYTES, SANITISER_VERSION } from "@/lib/custom-css/serve";
+import { imageUrl, insertAt, notSavedMessage, overLimit, usage } from "@/lib/custom-css/panel";
+import { SANITISER_VERSION } from "@/lib/custom-css/serve";
 import type { CssDiagnostic } from "@/lib/custom-css/sanitise";
 import type { CustomCss } from "@/lib/profile/schema";
 import { cn } from "@/lib/utils";
@@ -50,7 +50,6 @@ export function CustomCssPanel({
   const [previewOff, setPreviewOff] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [, start] = useTransition();
-  // Text still waiting to be sent, or refused (so unsaved), should not be lost to a closed tab.
   useLeaveGuard(status === "saving" || refusal !== null);
   const box = useRef<HTMLTextAreaElement>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -81,7 +80,6 @@ export function CustomCssPanel({
     });
   };
 
-  /** Saves after the last keystroke. A sheet over the limit is never sent: the server would refuse it anyway. */
   const change = (next: { source: string; enabled: boolean }, delay: number) => {
     setSource(next.source);
     setEnabled(next.enabled);
@@ -99,7 +97,6 @@ export function CustomCssPanel({
     timer.current = setTimeout(() => send(next), delay);
   };
 
-  // Leaving the screen must not drop text that hasn't been sent yet.
   useEffect(
     () => () => {
       clearTimeout(timer.current);
@@ -129,8 +126,7 @@ export function CustomCssPanel({
     });
   };
 
-  const bytes = cssBytes(source);
-  const over = bytes > MAX_CSS_BYTES;
+  const over = overLimit(source);
 
   return (
     <details className="group/css border border-rule bg-background">

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cssBytes, imageUrl, insertAt, notSavedMessage, overLimit, usage } from "./panel";
+import { sanitiseCss } from "./sanitise";
 import { MAX_CSS_BYTES } from "./serve";
 
 describe("custom CSS panel helpers", () => {
@@ -32,7 +33,9 @@ describe("custom CSS panel helpers", () => {
     expect(insertAt("abc", 99, 99, "!")).toEqual({ value: "abc!", caret: 4 });
   });
 
-  it("names an uploaded image the way the sanitiser accepts it", () => {
-    expect(imageUrl("owner123/abcdefgh12.png")).toBe("url(/media/owner123/abcdefgh12.png)");
+  it("names an uploaded image in a form the sanitiser accepts", () => {
+    const key = "owner123/abcdefgh12.png";
+    const r = sanitiseCss(`a { background-image: ${imageUrl(key)}; }`, "owner123");
+    expect(r).toMatchObject({ ok: true, images: [key], diagnostics: [] });
   });
 });

@@ -13,7 +13,6 @@ export function parseDesign(input: unknown): SiteDesign | null {
   return parsed.success ? parsed.data : null;
 }
 
-/** An Undo request: a look this server could have stored, or null. */
 export function parseSiteLook(input: unknown): SiteLook | null {
   const { template, design } = (input ?? {}) as Partial<Record<keyof SiteLook, unknown>>;
   const parsedDesign = parseDesign(design);
@@ -29,7 +28,6 @@ export function themeSwitch(design: SiteDesign, template: TemplateKey): SiteLook
   return { template, design: designSchema.parse({ ...design, colors: {}, font: undefined }) };
 }
 
-/** Back to the starter theme as it ships: every change cleared. */
 export function designReset(template: TemplateKey): SiteLook {
   return { template, design: designSchema.parse({}) };
 }
