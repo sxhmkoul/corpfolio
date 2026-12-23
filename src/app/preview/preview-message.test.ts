@@ -28,6 +28,16 @@ describe("readPreviewMessage", () => {
     expect(readPreviewMessage(m, page)).toBeNull();
   });
 
+  it("shows a part of the page it knows, and nothing it could be tricked into selecting", () => {
+    expect(readPreviewMessage(fromParent({ kind: "show", part: "projects", play: true }), page)).toEqual({
+      kind: "show",
+      part: "projects",
+      play: true,
+    });
+    expect(readPreviewMessage(fromParent({ kind: "show", part: '"], body, [x="' }), page)).toBeNull();
+    expect(readPreviewMessage(fromParent({ kind: "show" }), page)).toBeNull();
+  });
+
   it("turns a design into the variables the site would render with", () => {
     const design = designSchema.parse({ colors: { bg: "#112233" }, corners: "soft" });
     const update = readPreviewMessage(fromParent({ kind: "look", template: "ledger", design }), page);

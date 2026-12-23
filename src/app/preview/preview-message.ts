@@ -1,11 +1,20 @@
 import { resolveTheme } from "@/components/site/themes";
 import { wrapOwnerCss } from "@/lib/custom-css/serve";
+import { SECTION_KEYS } from "@/lib/profile/schema";
 import { parseSiteLook } from "@/lib/profile/site-look";
 
-export type PreviewMessage = { kind: "look"; template: unknown; design: unknown } | { kind: "css"; css: string | null };
+export type PreviewMessage =
+  | { kind: "look"; template: unknown; design: unknown }
+  | { kind: "css"; css: string | null }
+  /** Scroll to a part of the page; `play` also runs that section's movement. */
+  | { kind: "show"; part: string; play: boolean };
 
 export type PreviewUpdate =
-  { kind: "look"; theme: string; vars: Record<string, string> } | { kind: "css"; css: string | null };
+  | { kind: "look"; theme: string; vars: Record<string, string> }
+  | { kind: "css"; css: string | null }
+  | { kind: "show"; part: string; play: boolean };
+
+const PARTS: readonly unknown[] = ["header", "hero", ...SECTION_KEYS, "footer"];
 
 export const PREVIEW_READY = { kind: "ready" } as const;
 
@@ -52,6 +61,7 @@ export function readPreviewMessage(
     if (m.css === null) return { kind: "css", css: null };
     if (typeof m.css === "string" && m.css.length <= MAX_CSS_CHARS) return { kind: "css", css: m.css };
   }
+  if (m.kind === "show" && PARTS.includes(m.part)) return { kind: "show", part: m.part!, play: m.play === true };
   return null;
 }
 

@@ -26,6 +26,7 @@ import { media } from "@/lib/media";
 import { MAX_IMAGE_BYTES, validateImage } from "@/lib/media/validate";
 import type { CssDiagnostic } from "@/lib/custom-css/sanitise";
 import { contentSave, cssSave, cssSwitch } from "@/lib/profile/save";
+import { applyArrangement, makeLook } from "@/lib/profile/looks";
 import { designReset, parseDesign, parseSiteLook, themeSwitch, type SiteLook } from "@/lib/profile/site-look";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { store } from "@/lib/store";
@@ -309,7 +310,18 @@ export async function saveSetupWork(input: SetupWork[]): Promise<ActionResult<{ 
     projects: [...projects, ...profile.data.projects].slice(0, 12),
     setupStep: "done" as const,
   };
-  await store.updateProfile(user.id, { data: profileDataSchema.parse(data) });
+  const ready = profileDataSchema.parse(data);
+  // A new site starts with a finished look of its own, so two people who change nothing still don't match.
+  const first = profile.data.setupStep !== "done" ? makeLook(ready, profile.username) : null;
+  await store.updateProfile(
+    user.id,
+    first
+      ? {
+          template: first.look.template,
+          data: { ...ready, design: first.look.design, site: applyArrangement(ready.site, first.arrangement) },
+        }
+      : { data: ready },
+  );
   return ok({ notes });
 }
 

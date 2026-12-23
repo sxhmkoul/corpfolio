@@ -54,6 +54,10 @@ CI (`.github/workflows/ci.yml`) runs all of it, e2e included, on every push and 
 
 Owners start from a theme (Minimal, Studio or Ledger) and can change its colours, font pairing, corners, spacing and heading weight from the editor's **Your site** panel; a contrast check flags hard-to-read colours but never blocks a save. An **Advanced: custom CSS** panel lets people who write CSS go further.
 
+Each part of the page also has its own design: seven introductions, three headers, three footers, and for every section its layout, heading, background, width, spacing, divider and movement on scroll. The choices live in `src/lib/profile/site-options.ts`; their keys are stored in profiles, so add new ones freely but never rename one. Movement never runs for readers who ask for reduced motion, and the page is complete without JavaScript.
+
+A new site starts with a finished look picked from its address and content (`src/lib/profile/looks.ts`), and **Try another look** makes a new one with an Undo. A look changes only design: words, pictures, section order and hidden sections stay.
+
 Owner CSS is checked on the server when saved (`src/lib/custom-css/sanitise.ts`): it keeps ordinary style rules and `@media`, `@supports`, `@container` and `@starting-style`, drops everything else, and allows `url()` only for the owner's own uploaded images. What it drops is listed in the editor with a reason. It is served in its own cascade layer, scoped to the site and stopping at the business card, so it can't reach the app, the editor, other owners' pages or the card. No owner HTML or JavaScript is ever accepted.
 
 The site's Content-Security-Policy (`src/lib/security-policy.ts`) backs the filter: pages load images, fonts and styles only from Corpfolio, plus the Supabase public media bucket when `NEXT_PUBLIC_SUPABASE_URL` is set. Any page can be viewed without owner CSS by adding `?css=off`. The stable names owner CSS can rely on are in `src/components/site/hooks.ts`.

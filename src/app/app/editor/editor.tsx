@@ -2,7 +2,7 @@
 
 import { ChevronDownIcon, ExternalLinkIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { setupSteps } from "@/lib/profile/progress";
@@ -39,6 +39,7 @@ type ListKey =
   "highlights" | "experience" | "projects" | "writing" | "services" | "testimonials" | "education" | "certifications";
 import { ProjectFields } from "./project-editor";
 import { SetupChecklist } from "./setup-checklist";
+import { applyArrangement, arrangementOf, makeLook, type Arrangement } from "@/lib/profile/looks";
 import type { SiteLook } from "@/lib/profile/site-look";
 import { SitePanel } from "./site-panel";
 import { WritingFields } from "./writing-editor";
@@ -66,7 +67,7 @@ export function Editor({
   const [data, setData] = useState(initial);
   const [published, setPublished] = useState(initiallyPublished);
   const [look, setLook] = useState<SiteLook>({ template, design: initial.design });
-  const { frame: previewFrame, postLook, postCss, onLoad: onPreviewLoad } = usePreviewChannel();
+  const { frame: previewFrame, postLook, postCss, showPart, onLoad: onPreviewLoad } = usePreviewChannel();
   // The preview follows the theme as it is on screen, without reloading.
   useEffect(() => postLook(look), [look, postLook]);
   const [previewView, setPreviewView] = useState<ViewKey>("recruiter");
@@ -90,6 +91,18 @@ export function Editor({
   const setBasics = (patch: Partial<ProfileData["basics"]>) =>
     setData((d) => ({ ...d, basics: { ...d.basics, ...patch } }));
   const b = data.basics;
+
+  const recipe = useRef<string>(undefined);
+  const arrange = (a: Arrangement) => setData((d) => ({ ...d, site: applyArrangement(d.site, a) }));
+  /** Another finished look for the same content. The theme editor saves its theme half and offers the Undo. */
+  const tryLook = () => {
+    const made = makeLook(data, crypto.randomUUID(), recipe.current);
+    recipe.current = made.recipe;
+    const before = arrangementOf(data.site);
+    arrange(made.arrangement);
+    showPart("header");
+    return { ...made, undo: () => arrange(before), redo: () => arrange(made.arrangement) };
+  };
 
   return (
     <div className="mx-auto grid max-w-6xl gap-8 px-4 pt-6 pb-28 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -126,13 +139,13 @@ export function Editor({
           <Group
             id="group-site"
             title="Your site"
-            hint="Theme, and the order and layout of your sections. Header, introduction and footer are always there."
+            hint="How your whole site looks, then each part of the page on its own."
           >
             <SitePanel
-              sections={data.site.sections}
-              onChange={(sections) => set("site", { ...data.site, sections })}
-              look={look}
-              onLook={setLook}
+              data={data}
+              onSite={(change) => setData((d) => ({ ...d, site: change(d.site) }))}
+              onShow={showPart}
+              theme={{ look, onLook: setLook, onTry: tryLook }}
               customCss={{
                 initial: initial.customCss,
                 allowed: customCssAllowed,

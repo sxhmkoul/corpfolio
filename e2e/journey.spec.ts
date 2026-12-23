@@ -532,6 +532,71 @@ test("typing in the CSS panel is never lost to an upload or a save already on it
   await expect.poll(async () => (await (await request.get(`/${username}`)).text()).includes("width: 8px")).toBe(true);
 });
 
+test("the owner designs each part of the page, and tries another look and back", async ({ page, request, browser }) => {
+  const site = async () => (await request.get(`/${username}?css=off`)).text();
+  const panel = page.locator("#group-site");
+  await page.goto("/app/profile");
+  await page.locator("#group-site > summary").click();
+
+  // An introduction, a header and a footer of their own.
+  await panel.getByRole("button", { name: "Design Introduction" }).click();
+  await panel.getByRole("button", { name: "Poster", exact: true }).click();
+  await panel.getByLabel("Layout for Header").selectOption("index");
+  await panel.getByLabel("Layout for Footer").selectOption("signoff");
+
+  // One section's own background, heading and movement. The preview goes to it.
+  await panel.getByRole("button", { name: "Design Contact" }).click();
+  await panel.getByLabel("Heading text").fill("Hire me");
+  await panel.getByLabel("Background").last().selectOption("invert");
+  await panel.getByLabel("Movement").selectOption("rise");
+  const tag = async (key: string) => new RegExp(`<section id="${key}"[^>]*>`).exec(await site())?.[0] ?? "";
+  await expect.poll(() => tag("contact"), { timeout: 10_000 }).toContain('data-enter="rise"');
+  expect(await tag("contact")).toContain('data-surface="invert"');
+  expect(await tag("projects")).not.toContain('data-surface="invert"');
+  expect(await tag("top")).toContain('data-layout="poster"');
+  const html = await site();
+  expect(html).toContain("Hire me</h2>");
+  expect(html).toMatch(/<header[^>]*data-layout="index"/);
+  expect(html).toMatch(/<footer[^>]*data-layout="signoff"/);
+  await expect
+    .poll(() =>
+      page
+        .frameLocator("iframe")
+        .locator('[data-section="contact"]')
+        .evaluate((el) => el.getBoundingClientRect().top < window.innerHeight),
+    )
+    .toBe(true);
+
+  // Another look replaces all of that but keeps the words and the order; Undo puts every part back.
+  const parts = async () => (await site()).match(/<(?:header|section|footer) [^>]*data-section[^>]*>/g)!.join("\n");
+  const look = async () => /data-theme="[^"]*" style="[^"]*"/.exec(await site())![0];
+  const [partsBefore, lookBefore] = [await parts(), await look()];
+  await panel.getByRole("button", { name: "Try another look" }).click();
+  await expect(page.getByText(/^New look: /).first()).toBeVisible();
+  await expect.poll(parts, { timeout: 10_000 }).not.toBe(partsBefore);
+  expect(await look()).not.toBe(lookBefore);
+  expect(await site()).toContain("Hire me</h2>");
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await expect.poll(parts, { timeout: 10_000 }).toBe(partsBefore);
+  expect(await look()).toBe(lookBefore);
+
+  // The movement: held back below the screen, played on scroll, and never used when a reader asks for less.
+  const visitor = await browser.newContext({ viewport: { width: 1280, height: 500 } });
+  const reader = await visitor.newPage();
+  await reader.goto(`/${username}?css=off`);
+  const contact = reader.locator("#contact");
+  await expect(contact).toHaveAttribute("data-motion", "wait");
+  await contact.scrollIntoViewIfNeeded();
+  await expect(contact.locator('[data-part="frame"]')).toHaveCSS("opacity", "1");
+  await expect(contact).not.toHaveAttribute("data-motion", /./, { timeout: 5_000 });
+  await reader.emulateMedia({ reducedMotion: "reduce" });
+  await reader.reload();
+  await expect(reader.locator("#contact")).toBeAttached();
+  await reader.waitForTimeout(300);
+  await expect(reader.locator("[data-motion]")).toHaveCount(0);
+  await visitor.close();
+});
+
 test("changing the link keeps the old one forwarding", async ({ page, request }) => {
   const moved = `${username}-new`;
   await page.goto("/app/settings");

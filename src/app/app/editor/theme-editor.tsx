@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { ShuffleIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -22,6 +23,9 @@ import { designReset, themeSwitch, type SiteLook } from "@/lib/profile/site-look
 import { cn } from "@/lib/utils";
 import { chooseTheme, resetDesign, restoreSiteLook, saveSiteDesign } from "../actions";
 import { useLeaveGuard } from "./use-leave-guard";
+
+/** The page half of a finished look, which has its own save: how to take it back, and put it on again. */
+type Page = { undo: () => void; redo: () => void };
 
 type Status = "idle" | "saving" | "saved" | "error";
 
@@ -46,7 +50,16 @@ const SWATCHES = Object.fromEntries(
  * put back what they cleared. A failed save returns the controls to the last look the server confirmed. Every
  * response records what the server now holds, even when a newer change has already replaced it on screen.
  */
-export function ThemeEditor({ look, onLook }: { look: SiteLook; onLook: (look: SiteLook) => void }) {
+export function ThemeEditor({
+  look,
+  onLook,
+  onTry,
+}: {
+  look: SiteLook;
+  onLook: (look: SiteLook) => void;
+  /** Rearranges the page in a new finished look and returns its theme half, which is saved here. */
+  onTry: () => { name: string; look: SiteLook } & Page;
+}) {
   const [status, setStatus] = useState<Status>("idle");
   const [, start] = useTransition();
   useLeaveGuard(status === "saving");
@@ -98,10 +111,11 @@ export function ThemeEditor({ look, onLook }: { look: SiteLook; onLook: (look: S
     }, delay);
   };
 
-  const undo = (previous: SiteLook) => {
+  const undo = (previous: SiteLook, page?: Page) => {
     const n = cancelPending();
     latestReplace.current++;
     show(previous);
+    page?.undo();
     setStatus("saving");
     start(async () => {
       const res = await restoreSiteLook(previous).catch(() => null);
@@ -111,13 +125,16 @@ export function ThemeEditor({ look, onLook }: { look: SiteLook; onLook: (look: S
         if (!res?.ok) toast.error(message);
         return;
       }
-      if (!res?.ok) return failed(message);
+      if (!res?.ok) {
+        page?.redo();
+        return failed(message);
+      }
       setStatus("saved");
       toast.success("Put back");
     });
   };
 
-  const replaceLook = (next: SiteLook, store: () => ReturnType<typeof resetDesign>, message: string) => {
+  const replaceLook = (next: SiteLook, store: () => ReturnType<typeof resetDesign>, message: string, page?: Page) => {
     const n = cancelPending();
     const r = ++latestReplace.current;
     show(next);
@@ -127,8 +144,10 @@ export function ThemeEditor({ look, onLook }: { look: SiteLook; onLook: (look: S
       const newest = n === latest.current;
       if (!res?.ok) {
         const reason = res && !res.ok ? res.error : "Couldn't change your theme. Try again.";
-        if (newest) failed(reason);
-        else toast.error(reason);
+        if (newest) {
+          page?.undo();
+          failed(reason);
+        } else toast.error(reason);
         return;
       }
       const { previous, ...saved } = res.value;
@@ -138,7 +157,7 @@ export function ThemeEditor({ look, onLook }: { look: SiteLook; onLook: (look: S
         setStatus("saved");
       }
       if (r === latestReplace.current)
-        toast.success(message, { duration: UNDO_MS, action: { label: "Undo", onClick: () => undo(previous) } });
+        toast.success(message, { duration: UNDO_MS, action: { label: "Undo", onClick: () => undo(previous, page) } });
     });
   };
 
@@ -153,6 +172,16 @@ export function ThemeEditor({ look, onLook }: { look: SiteLook; onLook: (look: S
         ? `Theme changed to ${TEMPLATE_INFO[template].name}. Colours and font reset.`
         : `Theme changed to ${TEMPLATE_INFO[template].name}`,
     );
+  };
+
+  const tryLook = () => {
+    const previous = current.current;
+    const { name, look: next, ...page } = onTry();
+    const store = async () => {
+      const res = await restoreSiteLook(next);
+      return res.ok ? { ...res, value: { ...res.value, previous } } : res;
+    };
+    replaceLook(next, store, `New look: ${name}`, page);
   };
 
   const resetAll = () => replaceLook(designReset(current.current.template), () => resetDesign(), "Theme reset");
@@ -183,6 +212,19 @@ export function ThemeEditor({ look, onLook }: { look: SiteLook; onLook: (look: S
     <div
       className={cn("flex flex-col gap-8", newsreader.variable, syne.variable, plexCondensed.variable, siteFontClasses)}
     >
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border border-ink bg-card p-4">
+        <div className="min-w-0 flex-1 basis-56">
+          <h3 className="text-small font-semibold">Start from a different design</h3>
+          <p className="mt-0.5 text-caption text-slate">
+            Changes colours, fonts and layouts across the whole site. Your words, pictures and section order stay.
+          </p>
+        </div>
+        <Button onClick={tryLook}>
+          <ShuffleIcon data-icon="inline-start" aria-hidden />
+          Try another look
+        </Button>
+      </div>
+
       <fieldset>
         <div className="flex items-baseline justify-between gap-4">
           <legend className="text-small font-semibold">Theme</legend>

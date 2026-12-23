@@ -19,7 +19,7 @@ function postLookTo(frame: RefObject<HTMLIFrameElement | null>, look: SiteLook) 
  */
 export function usePreviewChannel() {
   const frame = useRef<HTMLIFrameElement>(null);
-  const last = useRef<{ look?: SiteLook; css?: string | null }>({});
+  const last = useRef<{ look?: SiteLook; css?: string | null; play?: string }>({});
 
   const postLook = useCallback((look: SiteLook) => {
     last.current.look = look;
@@ -30,6 +30,12 @@ export function usePreviewChannel() {
   const postCss = useCallback((css: string | null) => {
     last.current.css = css;
     post(frame, { kind: "css", css });
+  }, []);
+
+  /** Brings a part of the page into view. Its movement can only play once the save has reloaded the preview. */
+  const showPart = useCallback((part: string, play = false) => {
+    if (play) last.current.play = part;
+    post(frame, { kind: "show", part, play: false });
   }, []);
 
   const replay = useCallback(() => {
@@ -44,11 +50,14 @@ export function usePreviewChannel() {
         origin: window.location.origin,
         frame: frame.current?.contentWindow ?? null,
       });
-      if (ready) replay();
+      if (!ready) return;
+      replay();
+      if (last.current.play) post(frame, { kind: "show", part: last.current.play, play: true });
+      last.current.play = undefined;
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, [replay]);
 
-  return { frame, postLook, postCss, onLoad: replay };
+  return { frame, postLook, postCss, showPart, onLoad: replay };
 }
