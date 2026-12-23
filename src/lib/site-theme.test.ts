@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { contrast } from "@/lib/card-look";
 import { designSchema, FONT_PAIRING_KEYS, profileDataSchema, TEMPLATE_KEYS } from "@/lib/profile/schema";
+import { PALETTES } from "@/lib/profile/looks";
 import { FONT_PAIRINGS } from "@/components/site/font-pairings";
 import { contrastIssues, fixColor, resolveTheme, THEMES } from "@/components/site/themes";
 
@@ -17,6 +18,28 @@ vi.mock("@/lib/fonts", () => {
 const design = (input: object = {}) => designSchema.parse(input);
 const v = (template: (typeof TEMPLATE_KEYS)[number], input: object = {}) =>
   resolveTheme(template, design(input)).vars as Record<string, string>;
+
+describe("section backgrounds", () => {
+  const looks: [string, Record<string, string>][] = [
+    ...TEMPLATE_KEYS.map((t) => [t, v(t)] as [string, Record<string, string>]),
+    ...Object.entries(PALETTES).map(([k, colors]) => [k, v("minimal", { colors })] as [string, Record<string, string>]),
+  ];
+  it.each(looks)("keeps every kind of text readable on every background in %s", (_, vars) => {
+    for (const surface of ["tint", "invert", "accent", "image"]) {
+      const on = (part: string) => vars[`--site-${surface}-${part}`]!;
+      for (const part of ["ink", "muted", "link"])
+        expect(contrast(on("bg"), on(part)), `${part} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(on("accent"), on("on-accent")), `button on ${surface}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("keeps white text readable over the brightest possible picture", () => {
+    // The picture sits under black at 70% (section-frame.tsx), so a white one becomes #4d4d4d.
+    const vars = v("minimal");
+    for (const part of ["ink", "muted", "link"])
+      expect(contrast("#4d4d4d", vars[`--site-image-${part}`]!)).toBeGreaterThanOrEqual(4.5);
+  });
+});
 
 describe("resolveTheme", () => {
   it.each(TEMPLATE_KEYS)("leaves %s exactly as it is with no overrides", (t) => {
