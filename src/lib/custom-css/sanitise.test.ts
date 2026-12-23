@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mediaUrl } from "@/lib/media/url";
+import { customCssSchema } from "@/lib/profile/schema";
 import { CORPUS, OTHER_KEY, OWN_KEY, OWNER } from "./corpus";
 import { MAX_CSS_BYTES, sanitiseCss } from "./sanitise";
 
@@ -60,6 +61,41 @@ describe("sanitiseCss", () => {
     const r = ok("a { color: blue }\nb { color red; width: 1px }");
     expect(r.diagnostics).toEqual([{ line: 2, item: "unreadable CSS", reason: "Not valid CSS" }]);
     expect(r.css).toContain("width: 1px");
+  });
+
+  it.each([
+    ["nested rules", "&{".repeat(4000) + "}".repeat(4000)],
+    ["nested selectors", `${":not(".repeat(2500)}a${")".repeat(2500)}{color:red}`],
+  ])("refuses %s deep enough to crash the parser", (_, css) => {
+    expect(sanitiseCss(css, OWNER)).toEqual({ ok: false, reason: "Nested more than 16 levels deep" });
+  });
+
+  it("refuses a sheet that grows past what can be stored", () => {
+    const nested = "a{".repeat(15) + "b{top:0}c{top:1px}" + "}".repeat(15);
+    expect(sanitiseCss(nested.repeat(200), OWNER)).toEqual({
+      ok: false,
+      reason: "Too long once its nesting is laid out",
+    });
+  });
+
+  it("refuses more images than can be stored", () => {
+    const css = Array.from({ length: 51 }, (_, i) => `.a${i}{background:url(/media/${OWNER}/${i + 10}aaaaaaaa.png)}`);
+    expect(ok(css.slice(0, 50).join("")).images).toHaveLength(50);
+    expect(sanitiseCss(css.join(""), OWNER)).toEqual({ ok: false, reason: "Uses more than 50 images" });
+  });
+
+  it("lists as many drops as can be stored, then says how many more there are", () => {
+    const r = ok("@a{}\n".repeat(250));
+    expect(r.diagnostics).toHaveLength(200);
+    expect(r.diagnostics[198]).toMatchObject({ line: 199, item: "@a" });
+    expect(r.diagnostics[199]).toEqual({ line: 200, item: "51 more", reason: "Fix the ones above to see the rest" });
+    expect(customCssSchema.safeParse(r).success).toBe(true);
+  });
+
+  it("shortens a very long name, never leaving half a character", () => {
+    const r = ok(`a{--${"x".repeat(196)}😀${"y".repeat(100)}:url(https://x.example/a)}`);
+    expect(r.diagnostics[0]!.item).toBe(`--${"x".repeat(196)}…`);
+    expect(customCssSchema.safeParse(r).success).toBe(true);
   });
 
   it("stamps the sanitiser version", () => {

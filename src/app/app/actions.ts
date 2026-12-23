@@ -25,7 +25,7 @@ import { MAX_PDF_BYTES, extractProfile, importAvailable, importRefusal, mergeImp
 import { media } from "@/lib/media";
 import { MAX_IMAGE_BYTES, validateImage } from "@/lib/media/validate";
 import type { CssDiagnostic } from "@/lib/custom-css/sanitise";
-import { contentSave, cssSave } from "@/lib/profile/save";
+import { contentSave, cssSave, cssSwitch } from "@/lib/profile/save";
 import { designReset, parseDesign, parseSiteLook, themeSwitch, type SiteLook } from "@/lib/profile/site-look";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { store } from "@/lib/store";
@@ -324,25 +324,31 @@ export async function saveCardStyle(input: unknown): Promise<ActionResult> {
   return ok(undefined);
 }
 
-const customCssInput = z.object({ source: z.string(), enabled: z.boolean() });
-
 /**
  * Checks and stores the owner's custom CSS. Returns what will be served and what was dropped; a sheet the
  * checker refuses saves nothing, and the last saved one stays live.
  */
 export async function saveCustomCss(
-  input: unknown,
-): Promise<ActionResult<{ css: string; diagnostics: CssDiagnostic[]; enabled: boolean }>> {
+  source: unknown,
+): Promise<ActionResult<{ css: string; diagnostics: CssDiagnostic[] }>> {
   const { user, profile } = await ownProfile();
-  const parsed = customCssInput.safeParse(input);
-  if (!parsed.success) return fail("That CSS couldn't be read.");
-  const r = cssSave(profile.data, parsed.data, user.id);
+  if (typeof source !== "string") return fail("That CSS couldn't be read.");
+  const r = cssSave(profile.data, source, user.id);
   if (!r.ok) return fail(r.reason);
   await store.updateProfile(user.id, { data: r.data });
   updateTag(profileTag(profile.username));
   await media.remove(r.expired).catch(() => undefined);
   const c = r.data.customCss;
-  return ok({ css: c.css, diagnostics: c.diagnostics, enabled: c.enabled });
+  return ok({ css: c.css, diagnostics: c.diagnostics });
+}
+
+/** Starts or stops serving the owner's saved CSS. Separate from saving it, so it works while their text is refused. */
+export async function switchCustomCss(enabled: unknown): Promise<ActionResult> {
+  const { user, profile } = await ownProfile();
+  if (typeof enabled !== "boolean") return fail("That setting couldn't be read.");
+  await store.updateProfile(user.id, { data: cssSwitch(profile.data, enabled) });
+  updateTag(profileTag(profile.username));
+  return ok(undefined);
 }
 
 /** Stores a starter theme and design together, so the two can never disagree. */

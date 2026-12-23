@@ -11,7 +11,7 @@ import { SANITISER_VERSION } from "@/lib/custom-css/serve";
 import type { CssDiagnostic } from "@/lib/custom-css/sanitise";
 import type { CustomCss } from "@/lib/profile/schema";
 import { cn } from "@/lib/utils";
-import { saveCustomCss, uploadImage } from "../actions";
+import { saveCustomCss, switchCustomCss, uploadImage } from "../actions";
 import { useLeaveGuard } from "./use-leave-guard";
 
 const SAVE_DELAY_MS = 1000;
@@ -49,26 +49,31 @@ export function CustomCssPanel({
   const [refusal, setRefusal] = useState<string | null>(null);
   const [previewOff, setPreviewOff] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [switching, setSwitching] = useState(false);
+  const [switchError, setSwitchError] = useState<string | null>(null);
   const [, start] = useTransition();
-  useLeaveGuard(status === "saving" || refusal !== null);
+  useLeaveGuard(status === "saving" || switching || refusal !== null);
   const box = useRef<HTMLTextAreaElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const pending = useRef<{ source: string; enabled: boolean } | null>(null);
-  /** Counts saves, so only the newest response may change what the panel says. */
+  const pending = useRef<string | null>(null);
+  /** The text on screen, for callbacks that finish after more has been typed. */
+  const text = useRef(initial.source);
+  /** Counts edits, so a response may only say "Saved" when nothing has been typed since. */
   const latest = useRef(0);
+  const storedEnabled = useRef(initial.enabled);
+  const latestSwitch = useRef(0);
 
   const effective = allowed && enabled && !previewOff && saved.css ? saved.css : null;
   useEffect(() => onCss(effective), [effective, onCss]);
 
-  const send = (next: { source: string; enabled: boolean }) => {
+  const send = (next: string, n: number) => {
     pending.current = null;
-    const n = ++latest.current;
     start(async () => {
       const res = await saveCustomCss(next).catch(() => null);
+      if (res?.ok) setSaved({ css: res.value.css, diagnostics: res.value.diagnostics });
       if (n !== latest.current) return;
       if (res?.ok) {
-        setSaved({ css: res.value.css, diagnostics: res.value.diagnostics });
         setRefusal(null);
         setStatus("saved");
       } else {
@@ -80,13 +85,13 @@ export function CustomCssPanel({
     });
   };
 
-  const change = (next: { source: string; enabled: boolean }, delay: number) => {
-    setSource(next.source);
-    setEnabled(next.enabled);
+  const change = (next: string, delay: number) => {
+    text.current = next;
+    setSource(next);
     clearTimeout(timer.current);
-    if (overLimit(next.source)) {
+    const n = ++latest.current;
+    if (overLimit(next)) {
       pending.current = null;
-      latest.current++;
       setRefusal(notSavedMessage("Over the 16 KiB limit"));
       setStatus("idle");
       return;
@@ -94,13 +99,29 @@ export function CustomCssPanel({
     setRefusal(null);
     setStatus("saving");
     pending.current = next;
-    timer.current = setTimeout(() => send(next), delay);
+    timer.current = setTimeout(() => send(next, n), delay);
+  };
+
+  const switchOn = (on: boolean) => {
+    const n = ++latestSwitch.current;
+    setEnabled(on);
+    setSwitchError(null);
+    setSwitching(true);
+    start(async () => {
+      const res = await switchCustomCss(on).catch(() => null);
+      if (res?.ok) storedEnabled.current = on;
+      if (n !== latestSwitch.current) return;
+      setSwitching(false);
+      if (res?.ok) return;
+      setEnabled(storedEnabled.current);
+      setSwitchError(`Couldn't turn your CSS ${on ? "on" : "off"}. Check your connection and try again.`);
+    });
   };
 
   useEffect(
     () => () => {
       clearTimeout(timer.current);
-      if (pending.current) void saveCustomCss(pending.current);
+      if (pending.current !== null) void saveCustomCss(pending.current);
     },
     [],
   );
@@ -116,9 +137,14 @@ export function CustomCssPanel({
         return;
       }
       const el = box.current;
-      const at = el ? { start: el.selectionStart, end: el.selectionEnd } : { start: source.length, end: source.length };
-      const { value, caret } = insertAt(source, at.start, at.end, imageUrl(res.value.key));
-      change({ source: value, enabled }, 0);
+      const now = text.current;
+      const { value, caret } = insertAt(
+        now,
+        el?.selectionStart ?? now.length,
+        el?.selectionEnd ?? now.length,
+        imageUrl(res.value.key),
+      );
+      change(value, 0);
       requestAnimationFrame(() => {
         box.current?.focus();
         box.current?.setSelectionRange(caret, caret);
@@ -153,8 +179,13 @@ export function CustomCssPanel({
           <label htmlFor={`${id}-on`} className="text-small font-semibold">
             Use my CSS on my site
           </label>
-          <Switch id={`${id}-on`} checked={enabled} onCheckedChange={(on) => change({ source, enabled: on }, 0)} />
+          <Switch id={`${id}-on`} checked={enabled} onCheckedChange={switchOn} />
         </div>
+        {switchError && (
+          <p className="text-small text-danger" role="alert">
+            {switchError}
+          </p>
+        )}
 
         <div className="flex flex-col gap-2">
           <label htmlFor={`${id}-css`} className="text-small font-semibold">
@@ -164,7 +195,7 @@ export function CustomCssPanel({
             id={`${id}-css`}
             ref={box}
             value={source}
-            onChange={(e) => change({ source: e.target.value, enabled }, SAVE_DELAY_MS)}
+            onChange={(e) => change(e.target.value, SAVE_DELAY_MS)}
             rows={12}
             wrap="off"
             spellCheck={false}

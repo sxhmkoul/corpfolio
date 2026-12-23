@@ -86,6 +86,33 @@ export const CORPUS: CorpusCase[] = [
     absent: ["<"],
   },
   {
+    name: "a style tag break-out in a condition or after an at-word in a value",
+    css: [
+      "@supports (--x:</style><script>alert(1)</script>) { a { color: red } }",
+      "@container style(--x: </style>) { a { color: red } }",
+      "b { --x: @supports </style><img src=x onerror=alert(1)> }",
+      "c { --x: @media </style><img src=x onerror=alert(1)> }",
+      ".d\\</style { color: green }",
+    ].join("\n"),
+    dropped: ["@supports", "@container", "unreadable CSS"],
+    absent: ["<", "script"],
+  },
+  {
+    name: "comments the parser keeps, one with a stray quote",
+    css: "/*! don't </style> */\n@media (width < 600px) { a { color: red } }\nb { --x: a/* </style> */b; --y: url/**/(x) }",
+    dropped: ["--y"],
+    survives: ["@media (width < 600px)", "--x: a/**/b"],
+    absent: ["</", "don't"],
+  },
+  {
+    // Slips in a finished rule. Browsers would ignore each one; the rest of the sheet must still be saved.
+    name: "mistyped conditions and selectors",
+    css: "@media (min-width 600px) { a { color: red } }\n@container (min-width 20rem) { a { color: red } }\n@media (min-width: url(https://evil.example/a)) { a { color: red } }\na:hovr { width: 1px }\nb { color: green }",
+    dropped: ["@media", "@container", "@media", "unreadable CSS"],
+    survives: ["color: green"],
+    absent: ["evil.example", "min-width"],
+  },
+  {
     name: "ordinary CSS",
     css: [
       '[data-section="projects"] [data-part="tile"]:hover { transform: translateY(-2px) rotate(1deg) }',

@@ -379,6 +379,9 @@ export const designSchema = z
   .prefault({});
 export type SiteDesign = z.infer<typeof designSchema>;
 
+/** The most a stored sheet may hold. The sanitiser keeps its output inside these, so a saved record always reads back. */
+export const CUSTOM_CSS_LIMITS = { css: 64 * 1024, images: 50, diagnostics: 200, text: 200 } as const;
+
 /**
  * The owner's custom CSS. `source` is what they typed; `css` is the sanitiser's output, the only thing ever
  * served, and only while `version` matches the current sanitiser. Written only by the server's CSS save.
@@ -389,14 +392,17 @@ export const customCssSchema = z
       .string()
       .max(16 * 1024)
       .default(""),
-    css: z
-      .string()
-      .max(64 * 1024)
-      .default(""),
-    images: z.array(text(200)).max(50).default([]),
+    css: z.string().max(CUSTOM_CSS_LIMITS.css).default(""),
+    images: z.array(text(200)).max(CUSTOM_CSS_LIMITS.images).default([]),
     diagnostics: z
-      .array(z.object({ line: z.number().int().min(0), item: text(200), reason: text(200) }))
-      .max(200)
+      .array(
+        z.object({
+          line: z.number().int().min(0),
+          item: text(CUSTOM_CSS_LIMITS.text),
+          reason: text(CUSTOM_CSS_LIMITS.text),
+        }),
+      )
+      .max(CUSTOM_CSS_LIMITS.diagnostics)
       .default([]),
     version: z.number().int().min(0).default(0),
     // On from the start: an owner who writes CSS expects to see it. With no sheet saved, nothing is served.

@@ -1,7 +1,7 @@
 import "server-only";
 import { sanitiseCss } from "@/lib/custom-css/sanitise";
 import { retireMedia } from "@/lib/media/validate";
-import type { ProfileData } from "./schema";
+import { customCssSchema, type ProfileData } from "./schema";
 
 /**
  * How the editor's saves combine with what is stored. The card, the site design and the custom CSS each have
@@ -22,26 +22,24 @@ export function contentSave(stored: ProfileData, incoming: ProfileData, ownerId:
 
 /**
  * The owner's CSS run through the sanitiser and stored beside its source. A sheet the sanitiser refuses (over
- * the limit, or one it couldn't check) changes nothing: the last saved sheet stays live.
+ * the limit, or one it couldn't check) changes nothing: the last saved sheet stays live. So does one the stored
+ * record couldn't hold: a record that doesn't read back would take the owner's editor and site down with it.
  */
 export function cssSave(
   stored: ProfileData,
-  input: { source: string; enabled: boolean },
+  source: string,
   ownerId: string,
 ): { ok: true; data: ProfileData; expired: string[] } | { ok: false; reason: string } {
-  const r = sanitiseCss(input.source, ownerId);
+  const r = sanitiseCss(source, ownerId);
   if (!r.ok) return { ok: false, reason: r.reason };
-  const after: ProfileData = {
-    ...stored,
-    customCss: {
-      source: input.source,
-      css: r.css,
-      images: r.images,
-      diagnostics: r.diagnostics,
-      version: r.version,
-      enabled: input.enabled,
-    },
-  };
+  const customCss = customCssSchema.safeParse({ ...r, source, enabled: stored.customCss.enabled });
+  if (!customCss.success) return { ok: false, reason: "Too long to store" };
+  const after: ProfileData = { ...stored, customCss: customCss.data };
   const { retired, expired } = retireMedia(stored, after, ownerId);
   return { ok: true, data: { ...after, retiredMedia: retired }, expired };
+}
+
+/** Turns the owner's CSS on or off and leaves the sheet alone, so it works even when their text can't be saved. */
+export function cssSwitch(stored: ProfileData, enabled: boolean): ProfileData {
+  return { ...stored, customCss: { ...stored.customCss, enabled } };
 }

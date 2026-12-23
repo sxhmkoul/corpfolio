@@ -6,7 +6,7 @@ import type { ProfileData } from "@/lib/profile/schema";
  * its version; bump this when its rules change, and a sheet saved under another version is not served
  * until the owner saves it again.
  */
-export const SANITISER_VERSION = 1;
+export const SANITISER_VERSION = 2;
 
 /** The most CSS an owner can save. The editor counts against it; the sanitiser enforces it. */
 export const MAX_CSS_BYTES = 16 * 1024;
