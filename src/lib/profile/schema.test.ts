@@ -113,6 +113,52 @@ describe("site model", () => {
     expect(d.site.sections.find((s) => s.key === "projects")?.layout).toBe(SECTION_LAYOUTS.projects[0]);
   });
 
+  it("gives a site saved before section designs the look it already had", () => {
+    const site = profileDataSchema.parse({
+      site: { sections: [{ key: "projects", hidden: false, layout: "stack" }] },
+    }).site;
+    expect(site).toMatchObject({
+      header: { layout: "bar" },
+      hero: { layout: "standard", surface: "plain", space: "normal", image: "" },
+      footer: { layout: "line" },
+    });
+    expect(site.sections[0]).toEqual({
+      key: "projects",
+      hidden: false,
+      layout: "stack",
+      title: "",
+      image: "",
+      surface: "plain",
+      heading: "above",
+      divider: "line",
+      width: "normal",
+      space: "normal",
+      enter: "none",
+    });
+  });
+
+  it("falls back, choice by choice, for designs this version doesn't know", () => {
+    const { site } = profileDataSchema.parse({
+      site: {
+        header: "tall",
+        hero: { layout: "hologram", surface: "tint", image: 7 },
+        footer: null,
+        sections: [{ key: "skills", surface: "neon", heading: "large", enter: "explode", title: "x".repeat(99) }],
+      },
+    });
+    expect(site.header.layout).toBe("bar");
+    expect(site.footer.layout).toBe("line");
+    expect(site.hero).toMatchObject({ layout: "standard", surface: "tint", image: "" });
+    expect(site.sections[0]).toMatchObject({
+      key: "skills",
+      hidden: false,
+      surface: "plain",
+      heading: "large",
+      enter: "none",
+      title: "",
+    });
+  });
+
   it("completes a partial section list so every section appears exactly once", () => {
     const d = profileDataSchema.parse({ site: { sections: [{ key: "skills", hidden: false, layout: "tags" }] } });
     expect(d.site.sections[0].key).toBe("skills");

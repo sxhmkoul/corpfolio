@@ -50,8 +50,18 @@ export function ProjectPicture({ p, className }: { p: Project; className?: strin
   );
 }
 
+/** The project's picture, or its title panel when it has none, so a row of work never has a gap. */
+export function ProjectThumb({ p, className }: { p: Project; className?: string }) {
+  if (tileImage(p)) return <ProjectPicture p={p} className={className} />;
+  return (
+    <div className={cn("overflow-hidden rounded-(--site-radius) border border-(--site-rule)", className)}>
+      <TitlePanel p={p} />
+    </div>
+  );
+}
+
 /** Tags under a project. */
-function Tags({ p }: { p: Project }) {
+export function Tags({ p }: { p: Project }) {
   if (p.tags.length === 0) return null;
   return (
     <p className="flex flex-wrap gap-1.5">
@@ -131,12 +141,15 @@ export function WriteupImages({ p }: { p: Project }) {
   );
 }
 
+/** The one line that says most about a project: its result, else the problem it solved. */
+export const projectLead = (p: Project) => p.outcome || p.problem || (p.kind === "repo" ? p.repo.description : "");
+
 /**
  * One project in the grid layout: picture, title, meta and the short version of its story. Work with
  * no picture (private write-ups, repositories) is one text tile, so its title is not shown twice.
  */
 export function ProjectTile({ p }: { p: Project }) {
-  const lead = p.outcome || p.problem || (p.kind === "repo" ? p.repo.description : "");
+  const lead = projectLead(p);
   const hasPicture = tileImage(p) !== null;
   const body = (
     <div className="flex flex-col gap-2">

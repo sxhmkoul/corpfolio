@@ -12,11 +12,14 @@ export function ProjectImage({
   alt,
   fallback,
   top = false,
+  eager = false,
 }: {
   src: string;
   alt: string;
   fallback: ReactNode;
   top?: boolean;
+  /** Set for a picture at the top of the page, which should not wait for the reader to scroll. */
+  eager?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   if (failed) return <>{fallback}</>;
@@ -26,7 +29,7 @@ export function ProjectImage({
     <img
       src={src}
       alt={alt}
-      loading="lazy"
+      loading={eager ? "eager" : "lazy"}
       decoding="async"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}

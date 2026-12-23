@@ -6,7 +6,7 @@ import { muted } from "../ui";
 export function Education({ ctx, layout }: SectionProps) {
   const items = ctx.profile.data.education;
   return (
-    <ul className={layout === "compact" ? "flex flex-col gap-2" : "flex flex-col gap-6"}>
+    <ul data-items="" className={layout === "compact" ? "flex flex-col gap-2" : "flex flex-col gap-6"}>
       {items.map((e) =>
         layout === "compact" ? (
           <li key={e.id}>
@@ -30,7 +30,7 @@ export function Education({ ctx, layout }: SectionProps) {
 export function Certifications({ ctx, layout }: SectionProps) {
   const items = ctx.profile.data.certifications;
   return (
-    <ul className={layout === "compact" ? "flex flex-col gap-2" : "flex flex-col gap-6"}>
+    <ul data-items="" className={layout === "compact" ? "flex flex-col gap-2" : "flex flex-col gap-6"}>
       {items.map((c) =>
         layout === "compact" ? (
           <li key={c.id}>

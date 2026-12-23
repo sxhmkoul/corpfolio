@@ -1,0 +1,143 @@
+/*
+ * Section design on owner sites: backgrounds, spacing, width, dividers and movement, chosen per section
+ * (SECTION_STYLE in lib/profile/site-options.ts) and set as data attributes. Imported into the components
+ * layer, so Tailwind utilities and the owner's own CSS both win over it.
+ */
+
+/* Backgrounds. Each points the section's palette at colours worked out for it in themes.ts. */
+[data-surface="tint"] {
+  --site-bg: var(--site-tint-bg);
+  --site-ink: var(--site-tint-ink);
+  --site-muted: var(--site-tint-muted);
+  --site-rule: var(--site-tint-rule);
+  --site-surface: var(--site-tint-surface);
+  --site-accent: var(--site-tint-accent);
+  --site-on-accent: var(--site-tint-on-accent);
+  --site-link: var(--site-tint-link);
+}
+[data-surface="invert"] {
+  --site-bg: var(--site-invert-bg);
+  --site-ink: var(--site-invert-ink);
+  --site-muted: var(--site-invert-muted);
+  --site-rule: var(--site-invert-rule);
+  --site-surface: var(--site-invert-surface);
+  --site-accent: var(--site-invert-accent);
+  --site-on-accent: var(--site-invert-on-accent);
+  --site-link: var(--site-invert-link);
+}
+[data-surface="accent"] {
+  --site-bg: var(--site-accent-bg);
+  --site-ink: var(--site-accent-ink);
+  --site-muted: var(--site-accent-muted);
+  --site-rule: var(--site-accent-rule);
+  --site-surface: var(--site-accent-surface);
+  --site-accent: var(--site-accent-accent);
+  --site-on-accent: var(--site-accent-on-accent);
+  --site-link: var(--site-accent-link);
+}
+[data-surface="image"] {
+  --site-bg: var(--site-image-bg);
+  --site-ink: var(--site-image-ink);
+  --site-muted: var(--site-image-muted);
+  --site-rule: var(--site-image-rule);
+  --site-surface: var(--site-image-surface);
+  --site-accent: var(--site-image-accent);
+  --site-on-accent: var(--site-image-on-accent);
+  --site-link: var(--site-image-link);
+}
+[data-site-root] :is([data-surface="tint"], [data-surface="invert"], [data-surface="accent"], [data-surface="image"]) {
+  background-color: var(--site-bg);
+  color: var(--site-ink);
+}
+
+/* Spacing multiplies the theme's own section space, so Airy and Compact still apply. */
+[data-space="tight"] {
+  --site-space: 0.55;
+}
+[data-space="roomy"] {
+  --site-space: 1.6;
+}
+
+/* Width. Narrow keeps the shared left edge and shortens the content; wide lets the section run past the page width. */
+[data-width="wide"] {
+  --site-frame: 100rem;
+}
+[data-width="narrow"] [data-part="content"] {
+  max-width: 44rem;
+}
+
+/* Dividers sit at the top of a section's content, inside its background. */
+[data-divider="line"] > [data-part="frame"] > [data-part="body"] {
+  border-top: 1px solid var(--site-rule);
+}
+[data-divider="heavy"] > [data-part="frame"] > [data-part="body"] {
+  border-top: 0.375rem solid var(--site-ink);
+}
+[data-divider="short"] > [data-part="frame"] > [data-part="body"] {
+  position: relative;
+}
+[data-divider="short"] > [data-part="frame"] > [data-part="body"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 5rem;
+  height: 0.375rem;
+  background: var(--site-ink);
+}
+
+/*
+ * Movement. Everything is visible unless SiteMotion marks a section it has seen is still below the screen,
+ * so no script, a failed script, print and reduced motion all show the finished page.
+ */
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-motion] {
+    --site-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  [data-enter="fade"][data-motion="in"] > [data-part="frame"] {
+    transition: opacity 900ms var(--site-ease);
+  }
+  [data-enter="fade"][data-motion="wait"] > [data-part="frame"] {
+    opacity: 0;
+  }
+  [data-enter="rise"][data-motion="in"] > [data-part="frame"] {
+    transition:
+      opacity 700ms var(--site-ease),
+      transform 900ms var(--site-ease);
+  }
+  [data-enter="rise"][data-motion="wait"] > [data-part="frame"] {
+    opacity: 0;
+    transform: translateY(4rem);
+  }
+  [data-enter="reveal"][data-motion="in"] > [data-part="frame"] {
+    clip-path: inset(0 0 0 0);
+    transition: clip-path 1100ms cubic-bezier(0.77, 0, 0.175, 1);
+  }
+  [data-enter="reveal"][data-motion="wait"] > [data-part="frame"] {
+    clip-path: inset(0 100% 0 0);
+  }
+  [data-enter="stagger"][data-motion="in"] [data-items] > * {
+    transition:
+      opacity 600ms var(--site-ease) calc(var(--site-step, 0) * 80ms),
+      transform 700ms var(--site-ease) calc(var(--site-step, 0) * 80ms);
+  }
+  [data-enter="stagger"][data-motion="wait"] [data-items] > * {
+    opacity: 0;
+    transform: translateY(1.75rem);
+  }
+  [data-items] > :nth-child(2) {
+    --site-step: 1;
+  }
+  [data-items] > :nth-child(3) {
+    --site-step: 2;
+  }
+  [data-items] > :nth-child(4) {
+    --site-step: 3;
+  }
+  [data-items] > :nth-child(5) {
+    --site-step: 4;
+  }
+  [data-items] > :nth-child(n + 6) {
+    --site-step: 5;
+  }
+}

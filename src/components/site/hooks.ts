@@ -10,6 +10,11 @@ export const SITE_HOOKS = {
     { selector: '[data-section="hero"]', matches: "Your name, headline and buttons" },
     { selector: '[data-section="projects"]', matches: "A section, by its key: projects, experience, contact…" },
     { selector: '[data-layout="grid"]', matches: "A section by its chosen layout" },
+    {
+      selector: '[data-surface="plain"]',
+      matches: "A section by its background: plain, tint, invert, accent or image",
+    },
+    { selector: '[data-part="content"]', matches: "What is inside a section, without its heading" },
     { selector: '[data-section="footer"]', matches: "The footer" },
     { selector: '[data-part="heading"]', matches: "Section headings" },
     { selector: '[data-part="tile"]', matches: "Project tiles" },

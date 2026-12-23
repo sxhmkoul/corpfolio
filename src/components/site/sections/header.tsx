@@ -1,32 +1,71 @@
-import type { SectionKey } from "@/lib/profile/schema";
-import { SITE_HEADINGS } from "../headings";
+import type { HeaderLayout } from "@/lib/profile/site-options";
+import { contactHref } from "../contacts";
+import { sectionHeading } from "../headings";
 import type { SiteContext } from "../types";
-import { display, SiteButton } from "../ui";
+import { display, frame, SiteButton } from "../ui";
 
-/** Always present: the owner's name, the sections on this page, and the quickest way to reach them. */
-export function SiteHeader({ ctx }: { ctx: SiteContext }) {
+/**
+ * Always present: the owner's name, the sections on this page, and the quickest way to reach them.
+ * bar: one line. band: the same on a solid, inverted band. index: every section in its own ruled cell.
+ */
+export function SiteHeader({ ctx, layout }: { ctx: SiteContext; layout: HeaderLayout }) {
   const { data, sections } = ctx.profile;
-  const b = data.basics;
-  const nav = sections.filter((k): k is Exclude<SectionKey, "contact"> => k !== "contact").slice(0, 5);
-  const contactHref = sections.includes("contact") ? "#contact" : b.email ? `mailto:${b.email}` : null;
+  const nav = sections.filter((k) => k !== "contact").slice(0, 5);
+  const contact = contactHref(ctx);
+  const name = (
+    <a href="#top" className={`${display} min-w-0 truncate text-[1.15rem]`}>
+      {data.basics.name || ctx.username}
+    </a>
+  );
+  const touch = contact && (
+    <SiteButton href={contact} primary className="min-h-10 shrink-0 px-4">
+      Get in touch
+    </SiteButton>
+  );
+
+  if (layout === "index") {
+    return (
+      <header data-section="header" data-layout={layout} className="border-b border-(--site-ink)">
+        <div className={`${frame} flex items-center justify-between gap-6 py-4`}>
+          {name}
+          {touch}
+        </div>
+        {nav.length > 0 && (
+          <nav aria-label="On this page" className="overflow-x-auto border-t border-(--site-rule)">
+            <ul className="mx-auto flex max-w-(--site-max) divide-x divide-(--site-rule) sm:px-8">
+              {nav.map((k) => (
+                <li key={k} className="flex-1">
+                  <a
+                    href={`#${k}`}
+                    className="flex min-h-11 items-center px-5 text-[0.95rem] whitespace-nowrap transition-colors hover:bg-(--site-ink) hover:text-(--site-bg) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--site-ink)"
+                  >
+                    {sectionHeading(data, k)}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+      </header>
+    );
+  }
   return (
-    <header data-section="header" className="border-b border-(--site-rule)">
-      <div className="mx-auto flex max-w-(--site-max) items-center justify-between gap-6 px-5 py-4 sm:px-8">
-        <a href="#top" className={`${display} min-w-0 truncate text-[1.15rem]`}>
-          {b.name || ctx.username}
-        </a>
+    <header
+      data-section="header"
+      data-layout={layout}
+      data-surface={layout === "band" ? "invert" : "plain"}
+      className={layout === "band" ? undefined : "border-b border-(--site-rule)"}
+    >
+      <div className={`${frame} flex items-center justify-between gap-6 py-4`}>
+        {name}
         <nav aria-label="On this page" className="hidden items-center gap-6 text-[0.95rem] text-(--site-muted) md:flex">
           {nav.map((k) => (
             <a key={k} href={`#${k}`} className="transition-colors hover:text-(--site-ink)">
-              {SITE_HEADINGS[k]}
+              {sectionHeading(data, k)}
             </a>
           ))}
         </nav>
-        {contactHref && (
-          <SiteButton href={contactHref} primary className="min-h-10 shrink-0 px-4">
-            Get in touch
-          </SiteButton>
-        )}
+        {touch}
       </div>
     </header>
   );

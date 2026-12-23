@@ -2,14 +2,22 @@ import type { CSSProperties } from "react";
 import { contrast, hexToOklab, mixOklab, oklabToHex } from "@/lib/card-look";
 import { newsreader, plexCondensed, syne } from "@/lib/fonts";
 import type { HeadingWeight, SiteDesign, TemplateKey } from "@/lib/profile/schema";
+import type { Surface } from "@/lib/profile/site-options";
 import { FONT_PAIRINGS } from "./font-pairings";
 
 /**
- * A theme is a set of CSS variables on the site root: colours, faces and the hero's type. Section
+ * A theme is a set of CSS variables on the site root: colours, faces and the hero's type. `--site-glyph` is the
+ * width of an ordinary letter of the heading face at its heaviest, in em, measured in a browser (fit-name.tsx). Section
  * layouts read only these variables, so any layout works under any theme. The three themes keep the
  * colours and faces of the original Minimal, Studio and Ledger designs. Names and blurbs are TEMPLATE_INFO.
  */
-export type Theme = { fonts: string; vars: CSSProperties };
+export type Theme = {
+  fonts: string;
+  vars: CSSProperties;
+};
+
+/** What an accent background uses in each starter theme, whose own accent is its text colour. */
+const THEME_BAND: Record<TemplateKey, string> = { minimal: "#0d5c48", studio: "#e9b44c", ledger: "#1f4e79" };
 
 const vars = (v: Record<`--site-${string}`, string>) => v as CSSProperties;
 
@@ -27,6 +35,7 @@ export const THEMES: Record<TemplateKey, Theme> = {
       "--site-link": "#0d5c48",
       "--site-display": "var(--font-minimal)",
       "--site-body": "var(--font-minimal)",
+      "--site-glyph": "0.65",
       "--site-display-weight": "500",
       "--site-display-tracking": "-0.01em",
       "--site-hero-size": "clamp(2.6rem, 6vw, 4.25rem)",
@@ -48,6 +57,7 @@ export const THEMES: Record<TemplateKey, Theme> = {
       "--site-link": "#eaf0ec",
       "--site-display": "var(--font-studio)",
       "--site-body": "var(--font-studio)",
+      "--site-glyph": "1.12",
       "--site-display-weight": "800",
       "--site-display-tracking": "-0.035em",
       "--site-hero-size": "clamp(3rem, 10vw, 7.5rem)",
@@ -69,6 +79,7 @@ export const THEMES: Record<TemplateKey, Theme> = {
       "--site-link": "#16202c",
       "--site-display": "var(--font-ledger)",
       "--site-body": "var(--font-ledger)",
+      "--site-glyph": "0.55",
       "--site-display-weight": "600",
       "--site-display-tracking": "-0.01em",
       "--site-hero-size": "clamp(2.25rem, 4.5vw, 3.25rem)",
@@ -136,6 +147,62 @@ function onAccentFor(accent: string, bg: string, ink: string) {
   return contrast(accent, "#0a0a0a") >= contrast(accent, "#ffffff") ? "#0a0a0a" : "#ffffff";
 }
 
+/** The colours a section's background changes, as the names after `--site-`. */
+const PALETTE_PARTS = ["bg", "ink", "muted", "rule", "surface", "accent", "on-accent", "link"] as const;
+type Palette = Record<(typeof PALETTE_PARTS)[number], string>;
+
+/** A readable set of colours for text on `bg`: muted text, lines, buttons and links all follow from it. */
+function paletteOn(bg: string, ink: string, accent: string): Palette {
+  const button = contrast(bg, accent) >= ACCENT_CONTRAST ? accent : ink;
+  return {
+    bg,
+    ink,
+    muted: mutedFor(bg, ink),
+    rule: mixOklab(ink, 0.2, bg),
+    surface: mixOklab(ink, 0.07, bg),
+    accent: button,
+    "on-accent": onAccentFor(button, bg, ink),
+    link: contrast(button, bg) >= TEXT_CONTRAST ? button : ink,
+  };
+}
+
+/** White on a picture darkened enough that even a white one leaves the text readable. */
+const ON_IMAGE: Palette = {
+  bg: "#111111",
+  ink: "#ffffff",
+  muted: "#e2e2e2",
+  rule: "#8a8a8a",
+  surface: "#2a2a2a",
+  accent: "#ffffff",
+  "on-accent": "#111111",
+  link: "#ffffff",
+};
+
+/**
+ * Every section background's colours as wrapper variables, such as `--site-invert-ink`. A section with that
+ * background points its own `--site-ink` at it (site.css), so layouts keep reading the same few variables,
+ * and the editor's preview recolours every section by setting variables on the wrapper alone.
+ */
+function surfaceVars(v: Record<string, string>, band: string): Record<string, string> {
+  const [bg, ink, accent] = [v["--site-bg"]!, v["--site-ink"]!, v["--site-accent"]!];
+  const tint = mixOklab(ink, 0.08, bg);
+  const palettes: Record<Exclude<Surface, "plain">, Palette> = {
+    tint: paletteOn(tint, ink, accent),
+    invert: paletteOn(ink, bg, accent),
+    accent: paletteOn(band, onAccentFor(band, bg, ink), onAccentFor(band, bg, ink)),
+    image: ON_IMAGE,
+  };
+  return Object.fromEntries(
+    Object.entries(palettes).flatMap(([surface, p]) =>
+      PALETTE_PARTS.map((part) => [`--site-${surface}-${part}`, p[part]]),
+    ),
+  );
+}
+
+/** The variable holding muted text for a background, for the card's caption, which can't read site variables. */
+export const mutedVar = (surface: string | undefined) =>
+  !surface || surface === "plain" ? "--site-muted" : `--site-${surface}-muted`;
+
 /**
  * A starter theme with the owner's changes applied: the full set of site variables plus the font class.
  * The editor's swatches, its live preview and the site itself all call this, so they cannot disagree.
@@ -153,6 +220,7 @@ export function resolveTheme(template: TemplateKey, design: SiteDesign): Theme {
   if (pairing) {
     out["--site-display"] = `var(${pairing.display})`;
     out["--site-body"] = `var(${pairing.body})`;
+    out["--site-glyph"] = String(pairing.glyph);
   }
 
   const { bg: bgSet, ink: inkSet, accent: accentSet } = design.colors;
@@ -175,5 +243,6 @@ export function resolveTheme(template: TemplateKey, design: SiteDesign): Theme {
         "--site-surface": mixOklab(ink, 0.06, bg),
       });
   }
-  return { fonts: base.fonts, vars: out as CSSProperties };
+  const band = accentSet ?? THEME_BAND[template] ?? THEME_BAND.minimal;
+  return { fonts: base.fonts, vars: { ...out, ...surfaceVars(out, band) } as CSSProperties };
 }

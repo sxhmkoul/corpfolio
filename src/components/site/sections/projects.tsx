@@ -1,14 +1,105 @@
 import type { SectionProps } from "../types";
 import { tileImage } from "../project-media";
-import { CaseStudy, ProjectMeta, ProjectPicture, ProjectTile, WriteupImages } from "../project-tile";
+import {
+  CaseStudy,
+  projectLead,
+  ProjectMeta,
+  ProjectPicture,
+  ProjectThumb,
+  ProjectTile,
+  Tags,
+  WriteupImages,
+} from "../project-tile";
 import { display } from "../ui";
 
-/** grid: tiles side by side. showcase: one per row with a large picture. stack: full case studies. */
+/**
+ * grid: tiles side by side. showcase: one per row with a large picture. stack: full case studies.
+ * feature: the first project large, the rest three across. index: titles as a ruled list. rail: one row,
+ * scrolled sideways.
+ */
 export function Projects({ ctx, layout }: SectionProps) {
   const projects = ctx.profile.data.projects;
-  if (layout === "showcase") {
+  if (layout === "feature") {
+    const [lead, ...rest] = projects;
+    if (!lead) return null;
     return (
       <div className="flex flex-col gap-16">
+        <article data-part="tile" className="flex flex-col gap-6">
+          <ProjectPicture p={lead} className="aspect-[16/9]" />
+          <div className="grid gap-4 md:grid-cols-2 md:gap-12">
+            <div className="flex flex-col gap-3">
+              <h3 className={`${display} text-[clamp(1.9rem,4.4vw,3.25rem)] leading-[1.02] text-balance`}>
+                {lead.title}
+              </h3>
+              <ProjectMeta p={lead} />
+              <Tags p={lead} />
+            </div>
+            <CaseStudy p={lead} compact />
+          </div>
+        </article>
+        {rest.length > 0 && (
+          <div
+            data-items=""
+            className={`grid gap-x-8 gap-y-12 sm:grid-cols-2 ${rest.length > 2 ? "lg:grid-cols-3" : ""}`}
+          >
+            {rest.map((p) => (
+              <ProjectTile key={p.id} p={p} />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+  if (layout === "index") {
+    return (
+      <ul data-items="" className="border-b border-(--site-ink)">
+        {projects.map((p) => (
+          <li
+            key={p.id}
+            data-part="tile"
+            className="grid gap-x-10 gap-y-3 border-t border-(--site-ink) py-6 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]"
+          >
+            <div className="flex flex-col gap-2">
+              <h3 className={`${display} text-[clamp(1.6rem,3.6vw,2.75rem)] leading-[1.04] text-balance`}>{p.title}</h3>
+              <ProjectMeta p={p} />
+            </div>
+            <div className="flex flex-col gap-3 md:pt-2">
+              {projectLead(p) && <p className="max-w-[60ch] leading-[1.6]">{projectLead(p)}</p>}
+              <Tags p={p} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  if (layout === "rail") {
+    return (
+      <ul
+        data-items=""
+        tabIndex={0}
+        aria-label="Projects, in a row that scrolls sideways"
+        className="flex snap-x snap-proximity gap-6 overflow-x-auto pb-5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--site-ink)"
+      >
+        {projects.map((p) => (
+          <li
+            key={p.id}
+            data-part="tile"
+            className="flex w-[min(80vw,26rem)] shrink-0 snap-start [scroll-margin-inline:0.25rem] flex-col gap-4"
+          >
+            <ProjectThumb p={p} className="aspect-[4/3]" />
+            <div className="flex flex-col gap-2">
+              <h3 className="text-[1.3rem] leading-snug font-semibold">{p.title}</h3>
+              <ProjectMeta p={p} />
+              {projectLead(p) && <p className="line-clamp-4 leading-[1.6]">{projectLead(p)}</p>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  if (layout === "showcase") {
+    return (
+      <div data-items="" className="flex flex-col gap-16">
         {projects.map((p) => (
           <article
             key={p.id}
@@ -31,7 +122,7 @@ export function Projects({ ctx, layout }: SectionProps) {
   }
   if (layout === "stack") {
     return (
-      <div className="flex flex-col gap-20">
+      <div data-items="" className="flex flex-col gap-20">
         {projects.map((p) => (
           <article key={p.id} className="flex flex-col gap-6">
             <div className="flex flex-col gap-2">
@@ -47,7 +138,7 @@ export function Projects({ ctx, layout }: SectionProps) {
     );
   }
   return (
-    <div className="grid gap-x-10 gap-y-14 sm:grid-cols-2">
+    <div data-items="" className="grid gap-x-10 gap-y-14 sm:grid-cols-2">
       {projects.map((p) => (
         <ProjectTile key={p.id} p={p} />
       ))}

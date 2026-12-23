@@ -1,19 +1,19 @@
-import { SECTION_LAYOUTS, type TemplateKey } from "@/lib/profile/schema";
+import type { TemplateKey } from "@/lib/profile/schema";
 import { cn } from "@/lib/utils";
-import { SITE_HEADINGS } from "./headings";
-import { SECTIONS } from "./registry";
+import { sectionHeading } from "./headings";
+import { SectionFrame, surfaceOf } from "./section-frame";
 import { SiteFooter } from "./sections/footer";
 import { SiteHeader } from "./sections/header";
 import { Hero } from "./sections/hero";
 import { OwnerStyle } from "./owner-style";
 import { siteFontClasses } from "./site-fonts";
-import { resolveTheme } from "./themes";
+import { SiteMotion } from "./site-motion";
+import { mutedVar, resolveTheme } from "./themes";
 import type { SiteContext } from "./types";
-import { display } from "./ui";
 
 /**
  * The owner's portfolio site: header, hero, the visible sections in the owner's order, each in its
- * chosen layout, and the footer, all in one theme. Used by the public address, private links, the
+ * chosen layout and design, and the footer, all in one theme. Used by the public address, private links, the
  * owner's preview and the example pages.
  */
 export function Site({
@@ -30,8 +30,13 @@ export function Site({
 }) {
   const t = resolveTheme(theme, rest.profile.data.design);
   // The card's hint line takes its colour from the resolved theme, not a variable, so owner CSS can't restyle it.
-  const ctx = { ...rest, cardCaption: (t.vars as Record<string, string>)["--site-muted"] };
-  const layouts = new Map(ctx.profile.data.site.sections.map((s) => [s.key, s.layout as string]));
+  const on = (surface: string): SiteContext => ({
+    ...rest,
+    cardCaption: (t.vars as Record<string, string>)[mutedVar(surface)],
+  });
+  const { site } = rest.profile.data;
+  const ctx = on("plain");
+  const sections = rest.profile.sections.flatMap((key) => site.sections.find((s) => s.key === key) ?? []);
   return (
     // Page wrapper: theme variables, every site face and the page background. Owner CSS never reaches it.
     <div data-theme={theme} style={t.vars} className={cn(t.fonts, siteFontClasses, "bg-(--site-bg)")}>
@@ -58,34 +63,19 @@ export function Site({
             "min-h-screen bg-(--site-bg) font-(family-name:--site-body) text-(length:--site-body-size) [overflow-wrap:anywhere] text-(--site-ink) selection:bg-(--site-ink) selection:text-(--site-bg)",
           )}
         >
-          <SiteHeader ctx={ctx} />
-          <div className="mx-auto max-w-(--site-max) px-5 sm:px-8">
-            <Hero ctx={ctx} />
-            {ctx.profile.sections.map((key) => {
-              const Section = SECTIONS[key];
-              const layout = layouts.get(key) ?? SECTION_LAYOUTS[key][0];
-              return (
-                <section
-                  key={key}
-                  id={key}
-                  aria-labelledby={`h-${key}`}
-                  data-section={key}
-                  data-layout={layout}
-                  className="scroll-mt-6 border-t border-(--site-rule) py-(--site-section-y) sm:py-[calc(var(--site-section-y)*1.5)]"
-                >
-                  <h2
-                    id={`h-${key}`}
-                    data-part="heading"
-                    className={`${display} mb-(--site-heading-gap) text-[clamp(1.6rem,3vw,2.25rem)] leading-tight sm:mb-[calc(var(--site-heading-gap)*1.4)]`}
-                  >
-                    {SITE_HEADINGS[key]}
-                  </h2>
-                  <Section ctx={ctx} layout={layout} />
-                </section>
-              );
-            })}
-          </div>
-          <SiteFooter ctx={ctx} />
+          <SiteHeader ctx={ctx} layout={site.header.layout} />
+          <Hero ctx={on(site.hero.surface)} />
+          {sections.map((section, i) => (
+            <SectionFrame
+              key={section.key}
+              section={section}
+              heading={sectionHeading(rest.profile.data, section.key)}
+              before={i === 0 ? site.hero.surface : surfaceOf(sections[i - 1]!)}
+              ctx={on(surfaceOf(section))}
+            />
+          ))}
+          <SiteFooter ctx={ctx} layout={site.footer.layout} />
+          {sections.some((s) => s.enter !== "none") && <SiteMotion />}
         </div>
         {ownerCss && <OwnerStyle css={ownerCss} />}
       </div>

@@ -8,6 +8,7 @@ import {
   type ProfileData,
   type TemplateKey,
 } from "@/lib/profile/schema";
+import { FOOTER_LAYOUTS, HEADER_LAYOUTS, HERO_LAYOUTS, keysOf } from "@/lib/profile/site-options";
 import { visibleProfile } from "@/lib/profile/views";
 import { SITE_HOOKS } from "./hooks";
 import { tileImage } from "./project-media";
@@ -138,6 +139,92 @@ describe("Site", () => {
         expect(html, `${key} ${layout}`).toContain(`data-layout="${layout}"`);
       }
     }
+  });
+});
+
+describe("site design", () => {
+  const pics = profileDataSchema.parse({
+    ...sampleProfile,
+    projects: sampleProfile.projects.map((p, i) => ({ ...p, confidential: i === 0, imageKey: `u/picture0${i}.png` })),
+  });
+  const design = (data: ProfileData, site: object): ProfileData =>
+    profileDataSchema.parse({ ...data, site: { ...data.site, ...site } });
+  const hero = (html: string) => /<section id="top"[\s\S]*?<\/section>/.exec(html)![0];
+
+  it.each(keysOf(HERO_LAYOUTS))("draws the %s introduction with the owner's name as the one main heading", (layout) => {
+    const html = render(design(pics, { hero: { layout, image: "u/portrait0.png" } }));
+    expect(hero(html)).toContain(`data-layout="${layout}"`);
+    expect(html.match(/<h1/g)).toHaveLength(1);
+    expect(/<h1[\s\S]*?<\/h1>/.exec(html)![0]).toContain("Ananya Rao");
+    expect(hero(html)).toContain("Download résumé");
+    expect(hero(html)).toContain("Save contact");
+  });
+
+  it("falls back to the plain introduction while the picture or project a design needs is missing", () => {
+    const bare = profileDataSchema.parse({ ...sampleProfile, projects: [] });
+    for (const layout of ["photo", "cover", "strip"])
+      expect(hero(render(design(bare, { hero: { layout } })))).toContain('data-layout="standard"');
+  });
+
+  it("never shows private or hidden work in the introduction", () => {
+    for (const layout of ["cover", "strip"]) {
+      const d = design(pics, { hero: { layout } });
+      expect(hero(render(d))).not.toContain("u/picture00.png");
+      expect(hero(render(d))).toContain("u/picture01.png");
+      const hidden = profileDataSchema.parse({ ...d, views: { recruiter: { hidden: ["projects"] } } });
+      expect(hero(render(hidden))).not.toContain("u/picture0");
+    }
+  });
+
+  it.each(keysOf(HEADER_LAYOUTS))("draws the %s header with the page's sections in it", (layout) => {
+    const html = render(design(sampleProfile, { header: { layout } }));
+    const header = /<header[\s\S]*?<\/header>/.exec(html)![0];
+    expect(header).toContain('href="#experience"');
+    expect(header).toContain("Get in touch");
+  });
+
+  it.each(keysOf(FOOTER_LAYOUTS))("draws the %s footer with its date", (layout) => {
+    const footer = /<footer[\s\S]*?<\/footer>/.exec(render(design(sampleProfile, { footer: { layout } })))![0];
+    expect(footer).toContain("Last updated");
+  });
+
+  const sections = (patch: object[]) => design(sampleProfile, { sections: patch });
+  const tag = (html: string, key: string) => new RegExp(`<section id="${key}"[^>]*>`).exec(html)![0];
+
+  it("gives one section its own background and heading and leaves its neighbours alone", () => {
+    const html = render(sections([{ key: "projects", surface: "invert", title: "Selected work" }, { key: "skills" }]));
+    expect(tag(html, "projects")).toContain('data-surface="invert"');
+    expect(tag(html, "skills")).toContain('data-surface="plain"');
+    expect(html).toContain(">Selected work</h2>");
+    expect(/<header[\s\S]*?<\/header>/.exec(html)![0]).toContain("Selected work");
+  });
+
+  it("drops the thin line where the background already changes, and keeps a heavy one", () => {
+    const html = render(
+      sections([
+        { key: "projects" },
+        { key: "skills", surface: "tint" },
+        { key: "experience", surface: "accent", divider: "heavy" },
+      ]),
+    );
+    expect(tag(html, "projects")).toContain('data-divider="line"');
+    expect(tag(html, "skills")).toContain('data-divider="none"');
+    expect(tag(html, "experience")).toContain('data-divider="heavy"');
+  });
+
+  it("stays plain until an image background has its image", () => {
+    expect(tag(render(sections([{ key: "skills", surface: "image" }])), "skills")).toContain('data-surface="plain"');
+    const html = render(sections([{ key: "skills", surface: "image", image: "u/backdrop0.png" }]));
+    expect(tag(html, "skills")).toContain('data-surface="image"');
+    expect(html).toContain("/media/u/backdrop0.png");
+  });
+
+  it("colours the card's caption for the background it sits on", () => {
+    const caption = (surface: string) =>
+      /data-part="card" style="color:(#[0-9a-f]{6})"/.exec(
+        render(design(withSite(sampleProfile, [["contact", "card"]]), { sections: [{ key: "contact", surface }] })),
+      )![1];
+    expect(caption("invert")).not.toBe(caption("plain"));
   });
 });
 

@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 
 export const display =
   "font-(family-name:--site-display) [font-weight:var(--site-display-weight)] tracking-(--site-display-tracking)";
+/** A band's content column: centred, at the page width. */
+export const frame = "mx-auto max-w-(--site-max) px-5 sm:px-8";
 export const muted = "text-(--site-muted)";
 export const prose = "max-w-[65ch] text-(length:--site-body-size) leading-[1.65]";
 export const link =

@@ -1,4 +1,4 @@
-import type { SectionKey } from "@/lib/profile/schema";
+import type { ProfileData, SectionKey } from "@/lib/profile/schema";
 
 /** Section headings as readers see them on the site (the editor uses SECTION_LABELS). */
 export const SITE_HEADINGS: Record<SectionKey, string> = {
@@ -13,3 +13,7 @@ export const SITE_HEADINGS: Record<SectionKey, string> = {
   certifications: "Certifications",
   contact: "Contact",
 };
+
+/** A section's heading on this site: the owner's own, or the standard one. */
+export const sectionHeading = (data: ProfileData, key: SectionKey) =>
+  data.site.sections.find((s) => s.key === key)?.title || SITE_HEADINGS[key];

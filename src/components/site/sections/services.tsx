@@ -11,7 +11,7 @@ export function Services({ ctx, layout }: SectionProps) {
   return (
     <div className="flex flex-col gap-10">
       {layout === "list" ? (
-        <ul className="divide-y divide-(--site-rule) border-y border-(--site-rule)">
+        <ul data-items="" className="divide-y divide-(--site-rule) border-y border-(--site-rule)">
           {services.map((s) => (
             <li key={s.id} className="grid gap-2 py-6 sm:grid-cols-[1fr_14rem] sm:gap-10">
               <div>
@@ -27,7 +27,10 @@ export function Services({ ctx, layout }: SectionProps) {
           ))}
         </ul>
       ) : (
-        <div className="grid gap-px overflow-hidden rounded-(--site-radius) border border-(--site-rule) bg-(--site-rule) sm:grid-cols-2">
+        <div
+          data-items=""
+          className="grid gap-px overflow-hidden rounded-(--site-radius) border border-(--site-rule) bg-(--site-rule) sm:grid-cols-2"
+        >
           {services.map((s) => (
             <article key={s.id} className="flex flex-col gap-3 bg-(--site-bg) p-6 sm:p-8">
               <h3 className="text-[1.25rem] font-semibold">{s.name}</h3>

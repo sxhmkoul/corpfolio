@@ -6,7 +6,7 @@ export function Skills({ ctx, layout }: SectionProps) {
   const skills = ctx.profile.data.skills;
   if (layout === "columns") {
     return (
-      <ul className="columns-2 gap-10 text-[1.05rem] leading-[1.9] sm:columns-3">
+      <ul data-items="" className="columns-2 gap-10 text-[1.05rem] leading-[1.9] sm:columns-3">
         {skills.map((s) => (
           <li key={s} className="break-inside-avoid">
             {s}
@@ -16,7 +16,7 @@ export function Skills({ ctx, layout }: SectionProps) {
     );
   }
   return (
-    <ul className="flex flex-wrap gap-2">
+    <ul data-items="" className="flex flex-wrap gap-2">
       {skills.map((s) => (
         <li key={s}>
           <Tag>{s}</Tag>

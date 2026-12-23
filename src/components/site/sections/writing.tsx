@@ -16,7 +16,7 @@ export function Writing({ ctx, layout }: SectionProps) {
   const items = ctx.profile.data.writing.filter((w) => safeUrl(w.url));
   if (layout === "list") {
     return (
-      <ul className="divide-y divide-(--site-rule) border-y border-(--site-rule)">
+      <ul data-items="" className="divide-y divide-(--site-rule) border-y border-(--site-rule)">
         {items.map((w) => (
           <li key={w.id} className="py-5">
             <a href={safeUrl(w.url)!} rel="noopener noreferrer" className="group flex flex-col gap-1">
@@ -32,7 +32,7 @@ export function Writing({ ctx, layout }: SectionProps) {
     );
   }
   return (
-    <ul className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+    <ul data-items="" className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((w) => {
         const text = (
           <>

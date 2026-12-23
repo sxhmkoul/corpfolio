@@ -6,7 +6,7 @@ export function Highlights({ ctx, layout }: SectionProps) {
   const items = ctx.profile.data.highlights;
   if (layout === "inline") {
     return (
-      <ul className="flex max-w-[65ch] flex-col gap-3 text-[1.15rem] leading-relaxed">
+      <ul data-items="" className="flex max-w-[65ch] flex-col gap-3 text-[1.15rem] leading-relaxed">
         {items.map((h) => (
           <li key={h.id}>
             <strong className="font-semibold">{h.value}</strong> {h.label}
@@ -16,7 +16,7 @@ export function Highlights({ ctx, layout }: SectionProps) {
     );
   }
   return (
-    <dl className="grid gap-x-10 gap-y-8 sm:grid-cols-3">
+    <dl data-items="" className="grid gap-x-10 gap-y-8 sm:grid-cols-3">
       {items.map((h) => (
         <div key={h.id} className="flex flex-col gap-2 border-t border-(--site-ink) pt-4">
           <dt className={`order-2 text-[1rem] leading-snug ${muted}`}>{h.label}</dt>

@@ -103,6 +103,18 @@ describe("media keys", () => {
   });
 });
 
+describe("pictures a site's design uses", () => {
+  const data = profileDataSchema.parse({
+    site: {
+      hero: { image: "u/portrait0.png" },
+      sections: [{ key: "skills", surface: "plain", image: "u/backdrop0.png" }],
+    },
+  });
+  it("counts as in use, even while its section shows another background", () => {
+    expect(mediaKeysIn(data).sort()).toEqual(["u/backdrop0.png", "u/portrait0.png"]);
+  });
+});
+
 describe("retireMedia", () => {
   const t0 = Date.parse("2026-12-15T10:00:00Z");
   const before = profileDataSchema.parse({

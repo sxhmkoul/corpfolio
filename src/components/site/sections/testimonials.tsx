@@ -7,7 +7,7 @@ export function Testimonials({ ctx, layout }: SectionProps) {
   const who = (t: (typeof items)[number]) => [t.name, [t.role, t.company].filter(Boolean).join(", ")].filter(Boolean);
   if (layout === "grid") {
     return (
-      <div className="grid gap-x-10 gap-y-10 sm:grid-cols-2">
+      <div data-items="" className="grid gap-x-10 gap-y-10 sm:grid-cols-2">
         {items.map((t) => (
           <figure key={t.id} className="flex flex-col gap-4 border-t border-(--site-rule) pt-5">
             <blockquote className="leading-[1.6]">&ldquo;{t.quote}&rdquo;</blockquote>
@@ -24,7 +24,7 @@ export function Testimonials({ ctx, layout }: SectionProps) {
     );
   }
   return (
-    <div className="flex flex-col gap-14">
+    <div data-items="" className="flex flex-col gap-14">
       {items.map((t) => (
         <figure key={t.id} className="flex max-w-[48rem] flex-col gap-5">
           <blockquote className={`${display} text-[clamp(1.4rem,2.8vw,2rem)] leading-[1.3] text-pretty`}>

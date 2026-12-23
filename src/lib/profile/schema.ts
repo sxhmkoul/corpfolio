@@ -1,5 +1,14 @@
 import { z } from "zod";
 import { capturableUrl, githubRepo } from "@/lib/capture/address";
+import {
+  FOOTER_LAYOUTS,
+  HEADER_LAYOUTS,
+  HERO_LAYOUTS,
+  HERO_SURFACES,
+  SECTION_STYLE,
+  keysOf,
+  type SectionStyle,
+} from "./site-options";
 
 /**
  * The profile document. One per user, stored as JSON.
@@ -56,8 +65,8 @@ export const SECTION_LABELS: Record<SectionKey, string> = {
 
 /** Each section's layouts; the first is the default. Every layout works under every theme. */
 export const SECTION_LAYOUTS = {
-  projects: ["grid", "showcase", "stack"],
-  experience: ["timeline", "compact"],
+  projects: ["grid", "showcase", "stack", "feature", "index", "rail"],
+  experience: ["timeline", "compact", "roles", "companies"],
   highlights: ["stats", "inline"],
   services: ["cards", "list"],
   testimonials: ["quotes", "grid"],
@@ -84,6 +93,11 @@ export const LAYOUT_LABELS: Record<string, string> = {
   columns: "Columns",
   card: "Business card",
   simple: "Simple",
+  feature: "Lead project",
+  index: "Index list",
+  rail: "Sideways row",
+  roles: "Side by side",
+  companies: "Large companies",
 };
 
 export const VIEW_KEYS = ["recruiter", "client"] as const;
@@ -245,12 +259,34 @@ const viewSchema = z.preprocess(
   z.object({ hidden: z.array(z.enum(SECTION_KEYS)).default([]) }),
 );
 
+const style = SECTION_STYLE;
+/** A section's own design. A choice this version doesn't know falls back to the default, never to a failed load. */
+const sectionStyleShape = {
+  surface: z.enum(keysOf(style.surface.options)).default("plain").catch("plain"),
+  heading: z.enum(keysOf(style.heading.options)).default("above").catch("above"),
+  divider: z.enum(keysOf(style.divider.options)).default("line").catch("line"),
+  width: z.enum(keysOf(style.width.options)).default("normal").catch("normal"),
+  space: z.enum(keysOf(style.space.options)).default("normal").catch("normal"),
+  enter: z.enum(keysOf(style.enter.options)).default("none").catch("none"),
+};
+
 export const siteSectionSchema = z.object({
   key: z.enum(SECTION_KEYS),
   hidden: z.boolean().default(false),
   layout: z.string().default(""),
+  /** The owner's own heading; empty uses the standard one. */
+  title: text(60).catch(""),
+  /** The picture behind the section when its background is "image". Kept when the background changes. */
+  image: mediaKey.catch(""),
+  ...sectionStyleShape,
 });
-export type SiteSection = { key: SectionKey; hidden: boolean; layout: SectionLayout };
+export type SiteSection = SectionStyle & {
+  key: SectionKey;
+  hidden: boolean;
+  layout: SectionLayout;
+  title: string;
+  image: string;
+};
 
 /** Puts every section in the list exactly once, in the given order, with a layout that exists. */
 function completeSections(input: z.infer<typeof siteSectionSchema>[]): SiteSection[] {
@@ -260,21 +296,43 @@ function completeSections(input: z.infer<typeof siteSectionSchema>[]): SiteSecti
     if (seen.has(s.key)) continue;
     seen.add(s.key);
     const layouts: readonly string[] = SECTION_LAYOUTS[s.key];
-    out.push({
-      key: s.key,
-      hidden: s.hidden,
-      layout: (layouts.includes(s.layout) ? s.layout : layouts[0]) as SectionLayout,
-    });
+    out.push({ ...s, layout: (layouts.includes(s.layout) ? s.layout : layouts[0]) as SectionLayout });
   }
   for (const key of SECTION_KEYS) {
-    if (!seen.has(key)) out.push({ key, hidden: !SHOWN_BY_DEFAULT.includes(key), layout: SECTION_LAYOUTS[key][0] });
+    if (seen.has(key)) continue;
+    const fresh = siteSectionSchema.parse({ key, hidden: !SHOWN_BY_DEFAULT.includes(key) });
+    out.push({ ...fresh, layout: SECTION_LAYOUTS[key][0] });
   }
   return out;
 }
 
+const headerSchema = z
+  .object({ layout: z.enum(keysOf(HEADER_LAYOUTS)).default("bar").catch("bar") })
+  .prefault({})
+  .catch({ layout: "bar" });
+const footerSchema = z
+  .object({ layout: z.enum(keysOf(FOOTER_LAYOUTS)).default("line").catch("line") })
+  .prefault({})
+  .catch({ layout: "line" });
+const heroObject = z.object({
+  layout: z.enum(keysOf(HERO_LAYOUTS)).default("standard").catch("standard"),
+  surface: z.enum(HERO_SURFACES).default("plain").catch("plain"),
+  space: sectionStyleShape.space,
+  /** The owner's photo, or the picture a cover introduction shows. */
+  image: mediaKey.catch(""),
+});
+const heroSchema = heroObject.prefault({}).catch(() => heroObject.parse({}));
+export type SiteHero = z.infer<typeof heroSchema>;
+
 const siteSchema = z
-  .object({ sections: z.array(z.unknown()).default([]) })
-  .transform(({ sections }) => ({
+  .object({
+    header: headerSchema,
+    hero: heroSchema,
+    footer: footerSchema,
+    sections: z.array(z.unknown()).default([]),
+  })
+  .transform(({ sections, ...frame }) => ({
+    ...frame,
     sections: completeSections(
       sections.flatMap((s) => {
         const r = siteSectionSchema.safeParse(s);
