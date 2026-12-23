@@ -420,12 +420,18 @@ test("the CSS panel refuses an oversize sheet and the switch stops it being serv
   expect(await served()).toBe(true);
   expect(await previewHeading()).toBe("rgb(1, 2, 3)");
 
+  // The switch is the way out when CSS breaks a site, so it works even while the text is refused.
+  const toggle = advanced.getByRole("switch", { name: "Use my CSS on my site" });
+  await toggle.click();
+  await expect.poll(served).toBe(false);
+  await toggle.click();
+  await expect.poll(served).toBe(true);
+
   // Back under the limit it saves again.
   await box.fill(sheet);
   await expect(advanced.getByText("Saved", { exact: true })).toBeVisible({ timeout: 10_000 });
 
   // The switch keeps the text but stops serving it, on the site and in the preview, and turning it on restores both.
-  const toggle = advanced.getByRole("switch", { name: "Use my CSS on my site" });
   await toggle.click();
   await expect.poll(served).toBe(false);
   await expect.poll(previewHeading).not.toBe("rgb(1, 2, 3)");
@@ -433,6 +439,97 @@ test("the CSS panel refuses an oversize sheet and the switch stops it being serv
   await toggle.click();
   await expect.poll(served).toBe(true);
   await expect.poll(previewHeading).toBe("rgb(1, 2, 3)");
+});
+
+/** Holds every server action the profile page sends until the test decides what happens to it. */
+async function holdActions(page: Page) {
+  const held: Route[] = [];
+  await page.route("**/app/profile", (route) =>
+    route.request().headers()["next-action"] ? void held.push(route) : void route.continue(),
+  );
+  return async () => {
+    await expect.poll(() => held.length).toBeGreaterThan(0);
+    return held.shift()!;
+  };
+}
+
+test("a change made while a theme switch is saving never leaves the editor on the wrong theme", async ({
+  page,
+  request,
+}) => {
+  const site = async () => (await request.get(`/${username}`)).text();
+  await page.goto("/app/profile");
+  const panel = page.locator("#group-site");
+  await page.locator("#group-site > summary").click();
+  const theme = (name: string) => panel.getByRole("button", { name: new RegExp(`^(Aa)?\\s*${name}`) }).first();
+  const pressed = (name: string, on: boolean) =>
+    expect(theme(name)).toHaveAttribute("aria-pressed", on ? "true" : "false");
+  await pressed("Studio", false);
+  const next = await holdActions(page);
+
+  // The switch fails while a later change saves: the site kept its old theme, so the editor must show that one.
+  await theme("Studio").click();
+  const failing = await next();
+  await panel.getByRole("button", { name: "Compact" }).click();
+  await pressed("Studio", true);
+  await failing.abort();
+  await expect(page.getByText("Couldn't change your theme")).toBeVisible();
+  await (await next()).continue();
+  await expect(panel.getByText("Saved", { exact: true }).first()).toBeVisible();
+  await pressed("Studio", false);
+  expect(await site()).not.toContain('data-theme="studio"');
+
+  // The switch saves and the later change fails: the site has the new theme, so rolling back stops there.
+  await theme("Studio").click();
+  const switching = await next();
+  await panel.getByRole("button", { name: "Airy" }).click();
+  await switching.continue();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+  await (await next()).abort();
+  await expect(page.getByText("Couldn't save your theme")).toBeVisible();
+  await pressed("Studio", true);
+  await expect(panel.getByRole("button", { name: "Compact" })).toHaveAttribute("aria-pressed", "true");
+  expect(await site()).toContain('data-theme="studio"');
+});
+
+test("typing in the CSS panel is never lost to an upload or a save already on its way", async ({ page, request }) => {
+  await page.goto("/app/profile");
+  const panel = page.locator("#group-site");
+  await page.locator("#group-site > summary").click();
+  await panel.locator("summary", { hasText: "Advanced: custom CSS" }).click();
+  const advanced = panel
+    .locator("details", { has: page.locator("summary", { hasText: "Advanced: custom CSS" }) })
+    .last();
+  const box = advanced.getByLabel("Your CSS", { exact: true });
+  const saved = advanced.getByText("Saved", { exact: true });
+  await expect(box).toBeVisible();
+  const next = await holdActions(page);
+
+  // Text typed while an image uploads stays, and the image goes in after it.
+  await advanced
+    .getByLabel("Choose an image to insert")
+    .setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: PNG });
+  const upload = await next();
+  await box.fill("a { width: 7px }\nb { background: ");
+  await upload.continue();
+  await expect(box).toHaveValue(/^a \{ width: 7px \}\nb \{ background: url\(\/media\/.+\)$/);
+
+  // A save that finishes after more was typed must not say "Saved" about text it never held.
+  await advanced.evaluate((el) => {
+    const seen = ((window as unknown as { __saved: string[] }).__saved = []) as string[];
+    new MutationObserver(() => {
+      if (/^Saved$/m.test((el as HTMLElement).innerText)) seen.push(el.querySelector("textarea")!.value);
+    }).observe(el, { childList: true, subtree: true, characterData: true });
+  });
+  const first = await next();
+  await box.fill("a { width: 8px }");
+  await first.continue();
+  const second = await next();
+  expect(await page.evaluate(() => (window as unknown as { __saved: string[] }).__saved)).toEqual([]);
+  await second.continue();
+  await expect(saved).toBeVisible();
+  await page.unroute("**/app/profile");
+  await expect.poll(async () => (await (await request.get(`/${username}`)).text()).includes("width: 8px")).toBe(true);
 });
 
 test("changing the link keeps the old one forwarding", async ({ page, request }) => {

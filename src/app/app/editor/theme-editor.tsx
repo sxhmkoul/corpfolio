@@ -43,7 +43,8 @@ const SWATCHES = Object.fromEntries(
 /**
  * The site's look: starter theme, then the owner's changes to it. Changes show at once and save on their own.
  * Switching theme, resetting and Undo cancel any colour change still waiting to be sent, so a late save can't
- * put back what they cleared. A failed save returns the controls to the last look the server confirmed.
+ * put back what they cleared. A failed save returns the controls to the last look the server confirmed. Every
+ * response records what the server now holds, even when a newer change has already replaced it on screen.
  */
 export function ThemeEditor({ look, onLook }: { look: SiteLook; onLook: (look: SiteLook) => void }) {
   const [status, setStatus] = useState<Status>("idle");
@@ -56,6 +57,8 @@ export function ThemeEditor({ look, onLook }: { look: SiteLook; onLook: (look: S
   const pending = useRef<SiteDesign | null>(null);
   /** Counts changes, so only the newest save may say "Saved" or roll the controls back. */
   const latest = useRef(0);
+  /** Counts switches, resets and Undos, so an older one can't offer its Undo after a newer one. */
+  const latestReplace = useRef(0);
 
   const show = (next: SiteLook) => {
     current.current = next;
@@ -75,8 +78,7 @@ export function ThemeEditor({ look, onLook }: { look: SiteLook; onLook: (look: S
   };
 
   const changeDesign = (design: SiteDesign, delay = 0) => {
-    const template = current.current.template;
-    show({ template, design });
+    show({ template: current.current.template, design });
     setStatus("saving");
     pending.current = design;
     const n = ++latest.current;
@@ -85,42 +87,58 @@ export function ThemeEditor({ look, onLook }: { look: SiteLook; onLook: (look: S
       pending.current = null;
       start(async () => {
         const res = await saveSiteDesign(design).catch(() => null);
-        if (res?.ok) stored.current = { template, design };
+        // The server applied the design to the theme it holds, which is the old one if a switch just failed.
+        if (res?.ok) stored.current = { template: stored.current.template, design };
         if (n !== latest.current) return;
-        if (res?.ok) setStatus("saved");
-        else failed(res && !res.ok ? res.error : "Couldn't save your theme. Check your connection and try again.");
+        if (res?.ok) {
+          show(stored.current);
+          setStatus("saved");
+        } else failed(res && !res.ok ? res.error : "Couldn't save your theme. Check your connection and try again.");
       });
     }, delay);
   };
 
   const undo = (previous: SiteLook) => {
     const n = cancelPending();
+    latestReplace.current++;
     show(previous);
     setStatus("saving");
     start(async () => {
       const res = await restoreSiteLook(previous).catch(() => null);
-      if (n !== latest.current) return;
-      if (res?.ok) {
-        stored.current = previous;
-        setStatus("saved");
-        toast.success("Put back");
-      } else failed("Couldn't undo that. Your theme is as it was after the change.");
+      const message = "Couldn't undo that. Your theme is as it was after the change.";
+      if (res?.ok) stored.current = previous;
+      if (n !== latest.current) {
+        if (!res?.ok) toast.error(message);
+        return;
+      }
+      if (!res?.ok) return failed(message);
+      setStatus("saved");
+      toast.success("Put back");
     });
   };
 
   const replaceLook = (next: SiteLook, store: () => ReturnType<typeof resetDesign>, message: string) => {
     const n = cancelPending();
+    const r = ++latestReplace.current;
     show(next);
     setStatus("saving");
     start(async () => {
       const res = await store().catch(() => null);
-      if (n !== latest.current) return;
-      if (!res?.ok) return failed(res && !res.ok ? res.error : "Couldn't change your theme. Try again.");
+      const newest = n === latest.current;
+      if (!res?.ok) {
+        const reason = res && !res.ok ? res.error : "Couldn't change your theme. Try again.";
+        if (newest) failed(reason);
+        else toast.error(reason);
+        return;
+      }
       const { previous, ...saved } = res.value;
       stored.current = saved;
-      show(saved);
-      setStatus("saved");
-      toast.success(message, { duration: UNDO_MS, action: { label: "Undo", onClick: () => undo(previous) } });
+      if (newest) {
+        show(saved);
+        setStatus("saved");
+      }
+      if (r === latestReplace.current)
+        toast.success(message, { duration: UNDO_MS, action: { label: "Undo", onClick: () => undo(previous) } });
     });
   };
 
