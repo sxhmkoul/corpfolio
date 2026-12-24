@@ -179,7 +179,7 @@
     text-underline-offset: 0.18em;
   }
   :focus-visible {
-    outline: 2px solid var(--color-ring);
+    outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
 }
@@ -189,6 +189,8 @@
   .app-bar {
     background-color: var(--foreground);
     color: var(--background);
+    /* Focus is drawn in the page's black, which would vanish here. */
+    --ring: var(--background);
   }
 }
 

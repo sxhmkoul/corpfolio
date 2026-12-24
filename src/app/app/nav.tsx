@@ -27,7 +27,9 @@ export function AppNav() {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={`flex h-14 items-center border-b-2 px-1.5 text-small font-semibold whitespace-nowrap transition-colors min-[360px]:px-2 sm:px-3 ${
-              active ? "border-white text-white" : "border-transparent text-on-ink-muted hover:text-white"
+              active
+                ? "border-white text-white"
+                : "border-transparent text-on-ink-muted hover:border-on-ink-muted hover:text-white"
             }`}
           >
             {"short" in item ? (

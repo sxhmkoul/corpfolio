@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { SkipLink } from "@/components/skip-link";
 import { Toaster } from "@/components/ui/sonner";
 import { getCurrentUser } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/config";
@@ -9,12 +10,13 @@ import { signOut } from "./actions";
 export default function AppLayout({ children }: LayoutProps<"/app">) {
   return (
     <div className="min-h-screen">
+      <SkipLink />
       <header className="app-bar sticky top-0 z-20">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 sm:gap-6 sm:px-6">
           <Link
-            href="/"
+            href="/app"
             aria-label="Corpfolio"
-            className="shrink-0 text-lead font-extrabold tracking-[-0.02em] text-white"
+            className="-mr-3 flex h-14 shrink-0 items-center pr-3 text-lead font-extrabold tracking-[-0.02em] text-white"
           >
             C<span className="max-sm:hidden">orpfolio</span>
           </Link>
@@ -32,7 +34,9 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           real accounts.
         </p>
       )}
-      {children}
+      <div id="content" tabIndex={-1} className="outline-none">
+        {children}
+      </div>
       <Toaster />
     </div>
   );

@@ -14,18 +14,18 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
           minHeight: "100vh",
           display: "grid",
           placeItems: "center",
-          background: "#ecefec",
-          color: "#18202b",
+          background: "#ffffff",
+          color: "#0a0a0a",
           fontFamily: "ui-sans-serif, system-ui, sans-serif",
         }}
       >
         <title>Something went wrong · Corpfolio</title>
         <main style={{ maxWidth: 520, padding: 24 }}>
           <h1 style={{ fontSize: 32, lineHeight: 1.15, margin: 0 }}>Corpfolio didn&apos;t load</h1>
-          <p style={{ fontSize: 18, lineHeight: 1.5, color: "#5a6472" }}>
+          <p style={{ fontSize: 18, lineHeight: 1.5, color: "#525252" }}>
             Something went wrong on our side. Your data is safe. Try again in a moment.
           </p>
-          {digest && <p style={{ fontSize: 14, color: "#6b7580" }}>Reference: {digest}</p>}
+          {digest && <p style={{ fontSize: 14, color: "#525252" }}>Reference: {digest}</p>}
           <button
             onClick={() => retry()}
             style={{
@@ -33,8 +33,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
               height: 48,
               padding: "0 20px",
               border: 0,
-              borderRadius: 6,
-              background: "#0d5c48",
+              background: "#171717",
               color: "#fff",
               fontSize: 17,
               fontWeight: 600,

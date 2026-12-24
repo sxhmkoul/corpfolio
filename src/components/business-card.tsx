@@ -290,22 +290,22 @@ export function BusinessCard({
       dangerouslySetInnerHTML={{ __html: qrSvg }}
     />
   );
-  const qrSize = size === "lg" ? "size-16 sm:size-24" : "size-16 sm:size-20";
-  const fade = placeholder ? "text-(--card-muted) opacity-70" : "";
+  const qrSize = cn("size-16 max-[359px]:size-11", size === "lg" ? "sm:size-24" : "sm:size-20");
   const nameEl = (
     <span
       className={cn(
         "line-clamp-2 leading-[1.05] break-words",
         font.name,
         nameSize(name, size),
-        placeholder && "opacity-60",
+        // Example text is muted, never faded further: it still has to be read.
+        placeholder && "text-(--card-muted)",
       )}
     >
       {name}
     </span>
   );
 
-  const pad = size === "lg" ? "p-6 sm:p-7" : "p-5 sm:p-6";
+  const pad = cn("max-[359px]:p-4", size === "lg" ? "p-6 sm:p-7" : "p-5 sm:p-6");
   const small = size === "lg" ? "text-small" : "text-caption";
   const face = "absolute inset-0 block overflow-hidden rounded-xl shadow-card";
 
@@ -348,20 +348,18 @@ export function BusinessCard({
                 <span className={cn("flex h-full flex-col items-center justify-center gap-1.5 text-center", pad)}>
                   {nameEl}
                   {headline && (
-                    <span className={cn("line-clamp-2 leading-snug break-words text-(--card-muted)", small, fade)}>
+                    <span className={cn("line-clamp-2 leading-snug break-words text-(--card-muted)", small)}>
                       {headline}
                     </span>
                   )}
                 </span>
               ) : (
                 // Printed like a real card: name and title on top, contact lines bottom-left, a small QR bottom-right.
-                <span className={cn("flex h-full flex-col justify-between gap-3", pad)}>
+                <span className={cn("flex h-full flex-col justify-between gap-3 max-[359px]:gap-2", pad)}>
                   <span className="block min-w-0">
                     {nameEl}
                     {headline && (
-                      <span
-                        className={cn("mt-1 line-clamp-2 leading-snug break-words text-(--card-muted)", small, fade)}
-                      >
+                      <span className={cn("mt-1 line-clamp-2 leading-snug break-words text-(--card-muted)", small)}>
                         {headline}
                       </span>
                     )}
@@ -371,7 +369,11 @@ export function BusinessCard({
                       {details.slice(0, 3).map((d, i) => (
                         <span
                           key={d}
-                          className={cn("block truncate text-(--card-muted)", fade, i === 2 && "hidden sm:block")}
+                          className={cn(
+                            "block truncate text-(--card-muted)",
+                            i === 1 && "max-[359px]:hidden",
+                            i === 2 && "hidden sm:block",
+                          )}
                         >
                           {d}
                         </span>
