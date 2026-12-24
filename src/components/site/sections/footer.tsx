@@ -5,7 +5,8 @@ import { contactLinks } from "../contacts";
 import { FitName, fitWithin } from "../fit-name";
 import { sectionHeading } from "../headings";
 import type { SiteContext } from "../types";
-import { frame, link, muted } from "../ui";
+import { cn } from "@/lib/utils";
+import { frame, link, muted, tap } from "../ui";
 
 /**
  * Always present: when the page was last updated, and where it was made. line: only that. signoff: the
@@ -14,11 +15,11 @@ import { frame, link, muted } from "../ui";
 export function SiteFooter({ ctx, layout }: { ctx: SiteContext; layout: FooterLayout }) {
   const { data, sections } = ctx.profile;
   const made = (
-    <div className={`flex flex-wrap justify-between gap-x-6 gap-y-2 text-[0.9rem] ${muted}`}>
+    <div className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-[0.9rem] ${muted}`}>
       <p>Last updated {formatDate(ctx.updatedAt)}</p>
       <p>
         Made with{" "}
-        <Link href="/" className="underline underline-offset-4 hover:text-(--site-ink)">
+        <Link href="/" className={cn(tap, "underline underline-offset-4 hover:text-(--site-ink) hover:decoration-2")}>
           Corpfolio
         </Link>
       </p>
@@ -44,10 +45,10 @@ export function SiteFooter({ ctx, layout }: { ctx: SiteContext; layout: FooterLa
         <div className={`${frame} flex flex-col gap-12 py-12`}>
           <div className="grid gap-10 sm:grid-cols-2">
             {contacts.length > 0 && (
-              <ul aria-label="Contact" className="flex flex-col gap-2 text-[1.05rem]">
+              <ul aria-label="Contact" className="flex flex-col text-[1.05rem]">
                 {contacts.map((c) => (
                   <li key={c.href}>
-                    <a className={link} href={c.href} rel={c.rel}>
+                    <a className={cn(link, tap)} href={c.href} rel={c.rel}>
                       {c.text}
                     </a>
                   </li>
@@ -55,10 +56,10 @@ export function SiteFooter({ ctx, layout }: { ctx: SiteContext; layout: FooterLa
               </ul>
             )}
             <nav aria-label="Sections" className="sm:justify-self-end">
-              <ul className="flex flex-col gap-2">
+              <ul className="flex flex-col">
                 {sections.map((k) => (
                   <li key={k}>
-                    <a className={link} href={`#${k}`}>
+                    <a className={cn(link, tap)} href={`#${k}`}>
                       {sectionHeading(data, k)}
                     </a>
                   </li>

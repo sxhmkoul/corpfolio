@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { srcSetOf } from "@/lib/media/url";
 import { cn } from "@/lib/utils";
 
 /**
@@ -13,6 +14,7 @@ export function ProjectImage({
   fallback,
   top = false,
   eager = false,
+  sizes = "(min-width: 48rem) 40rem, 100vw",
 }: {
   src: string;
   alt: string;
@@ -20,6 +22,8 @@ export function ProjectImage({
   top?: boolean;
   /** Set for a picture at the top of the page, which should not wait for the reader to scroll. */
   eager?: boolean;
+  /** How wide the picture is drawn, so a phone fetches a smaller copy. */
+  sizes?: string;
 }) {
   const [failed, setFailed] = useState(false);
   if (failed) return <>{fallback}</>;
@@ -28,6 +32,8 @@ export function ProjectImage({
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={src}
+      srcSet={srcSetOf(src)}
+      sizes={sizes}
       alt={alt}
       loading={eager ? "eager" : "lazy"}
       decoding="async"

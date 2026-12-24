@@ -1,4 +1,4 @@
-import { mediaUrl } from "@/lib/media/url";
+import { mediaUrl, srcSetOf } from "@/lib/media/url";
 import type { Comparison } from "@/lib/profile/schema";
 import { CompareSlider } from "../compare-slider";
 import { shapeOf } from "../picture-shape";
@@ -41,6 +41,7 @@ function Slider({ c }: { c: Comparison }) {
 
 function Pair({ c }: { c: Comparison }) {
   const name = labels(c);
+  const picture = (key: string) => ({ src: mediaUrl(key), srcSet: srcSetOf(mediaUrl(key)) });
   return (
     <div className="grid gap-6 sm:grid-cols-2 sm:gap-5">
       {(["before", "after"] as const).map((side) => (
@@ -51,7 +52,8 @@ function Pair({ c }: { c: Comparison }) {
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- stored image, served as it is */}
             <img
-              src={mediaUrl(side === "before" ? c.beforeKey : c.afterKey)}
+              {...picture(side === "before" ? c.beforeKey : c.afterKey)}
+              sizes="(min-width: 40rem) 40rem, 100vw"
               alt={`${name[side]}${c.title ? `: ${c.title}` : ""}`}
               loading="lazy"
               decoding="async"

@@ -10,6 +10,8 @@ import {
   Tags,
   WriteupImages,
 } from "../project-tile";
+import { evenColumns } from "../rows";
+import { cn } from "@/lib/utils";
 import { display } from "../ui";
 
 /**
@@ -22,10 +24,11 @@ export function Projects({ ctx, layout }: SectionProps) {
   if (layout === "feature") {
     const [lead, ...rest] = projects;
     if (!lead) return null;
+    const columns = evenColumns(rest.length);
     return (
       <div className="flex flex-col gap-16">
         <article data-part="tile" className="flex flex-col gap-6">
-          <ProjectPicture p={lead} className="aspect-[16/9]" />
+          <ProjectPicture p={lead} sizes="(min-width: 80rem) 80rem, 100vw" className="aspect-[16/9]" />
           <div className="grid gap-4 md:grid-cols-2 md:gap-12">
             <div className="flex flex-col gap-3">
               <h3 className={`${display} text-[clamp(1.9rem,4.4vw,3.25rem)] leading-[1.02] text-balance`}>
@@ -40,10 +43,10 @@ export function Projects({ ctx, layout }: SectionProps) {
         {rest.length > 0 && (
           <div
             data-items=""
-            className={`grid gap-x-8 gap-y-12 sm:grid-cols-2 ${rest.length > 2 ? "lg:grid-cols-3" : ""}`}
+            className={cn("grid gap-x-8 gap-y-12", columns === 3 ? "md:grid-cols-3" : "sm:grid-cols-2")}
           >
-            {rest.map((p) => (
-              <ProjectTile key={p.id} p={p} />
+            {rest.map((p, i) => (
+              <ProjectTile key={p.id} p={p} wide={columns === 2 && rest.length % 2 === 1 && i === rest.length - 1} />
             ))}
           </div>
         )}
@@ -139,8 +142,9 @@ export function Projects({ ctx, layout }: SectionProps) {
   }
   return (
     <div data-items="" className="grid gap-x-10 gap-y-14 sm:grid-cols-2">
-      {projects.map((p) => (
-        <ProjectTile key={p.id} p={p} />
+      {projects.map((p, i) => (
+        // An odd one out takes the whole last row instead of leaving a hole beside it.
+        <ProjectTile key={p.id} p={p} wide={projects.length % 2 === 1 && i === projects.length - 1} />
       ))}
     </div>
   );

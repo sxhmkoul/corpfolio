@@ -1,5 +1,6 @@
 import type { SitePart } from "@/lib/profile/library";
 import type { TemplateKey } from "@/lib/profile/schema";
+import { SkipLink } from "@/components/skip-link";
 import { cn } from "@/lib/utils";
 import { sectionHeading } from "./headings";
 import { SectionFrame, surfaceOf } from "./section-frame";
@@ -46,7 +47,13 @@ export function Site({
   );
   return (
     // Page wrapper: theme variables, every site face and the page background. Owner CSS never reaches it.
-    <div data-theme={theme} style={t.vars} className={cn(t.fonts, siteFontClasses, "bg-(--site-bg)")}>
+    <div
+      data-theme={theme}
+      data-own-css={ownerCss ? "" : undefined}
+      style={t.vars}
+      className={cn(t.fonts, siteFontClasses, "relative bg-(--site-bg)")}
+    >
+      <SkipLink />
       {ctx.recipientNote && (
         <p className="border-b border-(--site-rule) px-5 py-3 text-center font-(family-name:--site-body) text-[0.95rem] text-(--site-muted)">
           {ctx.recipientNote}
@@ -72,16 +79,18 @@ export function Site({
           )}
         >
           {shows("header") && <SiteHeader ctx={ctx} layout={site.header.layout} />}
-          {(shows("hero") || only === "header") && <Hero ctx={on(site.hero.surface)} />}
-          {sections.map((section, i) => (
-            <SectionFrame
-              key={section.key}
-              section={section}
-              heading={sectionHeading(rest.profile.data, section.key)}
-              before={i === 0 ? site.hero.surface : surfaceOf(sections[i - 1]!)}
-              ctx={on(surfaceOf(section))}
-            />
-          ))}
+          <main id="content" tabIndex={-1} className="outline-none">
+            {(shows("hero") || only === "header") && <Hero ctx={on(site.hero.surface)} />}
+            {sections.map((section, i) => (
+              <SectionFrame
+                key={section.key}
+                section={section}
+                heading={sectionHeading(rest.profile.data, section.key)}
+                before={i === 0 ? site.hero.surface : surfaceOf(sections[i - 1]!)}
+                ctx={on(surfaceOf(section))}
+              />
+            ))}
+          </main>
           {shows("footer") && <SiteFooter ctx={ctx} layout={site.footer.layout} />}
           {sections.some((s) => s.enter !== "none") && <SiteMotion />}
         </div>

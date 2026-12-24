@@ -10,7 +10,7 @@ import { ProjectImage } from "../project-image";
 import { tileImage } from "../project-media";
 import { ProjectThumb } from "../project-tile";
 import type { SiteContext } from "../types";
-import { display, frame, link, muted, prose, SiteButton } from "../ui";
+import { display, frame, link, muted, prose, SiteButton, tap } from "../ui";
 
 const factsOf = ({ profile }: SiteContext) => {
   const b = profile.data.basics;
@@ -69,10 +69,10 @@ function Contacts({ ctx, className }: { ctx: SiteContext; className?: string }) 
   const contacts = contactLinks(ctx);
   if (contacts.length === 0) return null;
   return (
-    <ul aria-label="Contact" className={cn("flex flex-wrap gap-x-6 gap-y-2 text-[0.98rem]", className)}>
+    <ul aria-label="Contact" className={cn("flex flex-wrap gap-x-6 text-[0.98rem]", className)}>
       {contacts.map((c) => (
         <li key={c.href}>
-          <a className={link} href={c.href} rel={c.rel}>
+          <a className={cn(link, tap)} href={c.href} rel={c.rel}>
             {c.text}
           </a>
         </li>
@@ -131,7 +131,13 @@ function Portrait({ ctx }: { ctx: SiteContext }) {
       className={cn(frame, space, "grid items-end gap-10 md:grid-cols-[minmax(0,1fr)_minmax(16rem,26rem)] md:gap-16")}
     >
       <div className="aspect-square overflow-hidden rounded-(--site-radius) bg-(--site-surface) sm:max-w-sm md:order-last md:aspect-[4/5] md:max-w-none">
-        <ProjectImage src={mediaUrl(site.hero.image)} alt={basics.name || ctx.username} fallback={null} eager />
+        <ProjectImage
+          src={mediaUrl(site.hero.image)}
+          alt={basics.name || ctx.username}
+          fallback={null}
+          eager
+          sizes="26rem"
+        />
       </div>
       <div className={fitWithin}>
         <Name ctx={ctx} />
@@ -149,7 +155,7 @@ function Cover({ ctx, src, alt }: { ctx: SiteContext; src: string; alt: string }
   return (
     <>
       <div className="h-[clamp(16rem,58vh,42rem)] overflow-hidden bg-(--site-surface)">
-        <ProjectImage src={src} alt={alt} fallback={null} top eager />
+        <ProjectImage src={src} alt={alt} fallback={null} top eager sizes="100vw" />
       </div>
       <div className={cn(frame, "pb-[calc(var(--site-section-y)*1.25*var(--site-space,1))]")}>
         <div className={fitWithin}>
@@ -228,8 +234,12 @@ function Strip({ ctx, projects }: { ctx: SiteContext; projects: Project[] }) {
         {projects.slice(0, 6).map((p) => (
           <li key={p.id} className="w-[min(82vw,30rem)] shrink-0 snap-start">
             <a href="#projects" className="group flex flex-col gap-3">
-              <ProjectThumb p={p} className="aspect-[16/10]" />
-              {tileImage(p) && <span className="font-semibold group-hover:underline">{p.title}</span>}
+              <ProjectThumb p={p} linked={false} sizes="30rem" className="aspect-[16/10]" />
+              {tileImage(p) && (
+                <span className="font-semibold underline-offset-4 group-hover:underline group-hover:decoration-2">
+                  {p.title}
+                </span>
+              )}
             </a>
           </li>
         ))}

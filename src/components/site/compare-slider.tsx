@@ -1,5 +1,6 @@
 "use client";
 
+import { srcSetOf } from "@/lib/media/url";
 import { MoveHorizontalIcon } from "lucide-react";
 import { useRef, useState, type PointerEvent } from "react";
 
@@ -33,7 +34,7 @@ export function CompareSlider({
   return (
     <div
       style={{ aspectRatio: shape }}
-      className="relative isolate cursor-ew-resize touch-pan-y overflow-hidden rounded-(--site-radius) bg-(--site-surface) select-none"
+      className="relative isolate cursor-ew-resize touch-pan-y overflow-hidden rounded-(--site-radius) border border-(--site-rule) bg-(--site-surface) select-none"
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         // A mouse takes the line at once. A finger may be starting to scroll the page, so it has to move sideways.
@@ -60,6 +61,8 @@ export function CompareSlider({
       {/* eslint-disable-next-line @next/next/no-img-element -- stored image, served as it is */}
       <img
         src={after}
+        srcSet={srcSetOf(after)}
+        sizes="(min-width: 80rem) 80rem, 100vw"
         alt={`${labels.after}${title ? `: ${title}` : ""}`}
         loading="lazy"
         decoding="async"
@@ -73,6 +76,8 @@ export function CompareSlider({
         {/* eslint-disable-next-line @next/next/no-img-element -- stored image, served as it is */}
         <img
           src={before}
+          srcSet={srcSetOf(before)}
+          sizes="(min-width: 80rem) 80rem, 100vw"
           alt={`${labels.before}${title ? `: ${title}` : ""}`}
           loading="lazy"
           decoding="async"

@@ -3,6 +3,7 @@ import { prettyUrl, safeUrl } from "@/lib/profile/format";
 import type { Writing as WritingItem } from "@/lib/profile/schema";
 import { cn } from "@/lib/utils";
 import { ProjectImage } from "../project-image";
+import { evenColumns } from "../rows";
 import type { SectionProps } from "../types";
 import { display, muted } from "../ui";
 
@@ -32,7 +33,10 @@ export function Writing({ ctx, layout }: SectionProps) {
     );
   }
   return (
-    <ul data-items="" className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+    <ul
+      data-items=""
+      className={cn("grid gap-x-8 gap-y-10", evenColumns(items.length) === 3 ? "md:grid-cols-3" : "sm:grid-cols-2")}
+    >
       {items.map((w) => {
         const text = (
           <>
@@ -52,7 +56,7 @@ export function Writing({ ctx, layout }: SectionProps) {
           <li key={w.id} className="flex">
             {w.imageKey ? (
               <a href={safeUrl(w.url)!} rel="noopener noreferrer" className="group flex w-full flex-col gap-3">
-                <span className="block aspect-[1.91/1] overflow-hidden rounded-(--site-radius) border border-(--site-rule) bg-(--site-surface)">
+                <span className="site-cover block aspect-[1.91/1] overflow-hidden rounded-(--site-radius) border border-(--site-rule) bg-(--site-surface)">
                   <ProjectImage src={mediaUrl(w.imageKey)} alt="" fallback={null} />
                 </span>
                 {text}
@@ -61,7 +65,7 @@ export function Writing({ ctx, layout }: SectionProps) {
               <a
                 href={safeUrl(w.url)!}
                 rel="noopener noreferrer"
-                className="group flex w-full flex-col gap-3 rounded-(--site-radius) border border-(--site-rule) bg-(--site-surface) p-6 transition-colors hover:border-(--site-muted)"
+                className="group flex w-full flex-col gap-3 rounded-(--site-radius) border border-(--site-rule) bg-(--site-surface) p-6 transition-colors hover:border-(--site-ink)"
               >
                 {text}
               </a>

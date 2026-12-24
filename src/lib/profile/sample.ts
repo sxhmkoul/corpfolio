@@ -36,7 +36,7 @@ export const sampleProfile: ProfileData = profileDataSchema.parse({
       bullets: [
         "Redesigned merchant checkout; failed payments fell 38% in two quarters.",
         "Built the design system now used by 4 product teams.",
-        "Hired and mentored 6 designers.",
+        "Hired and mentored 11 designers.",
       ],
     },
     {

@@ -7,6 +7,7 @@ import { siteUrl } from "@/lib/config";
 import { ownerCssFor, styledHref, wantsCssOff } from "@/lib/custom-css/serve";
 import { CARD_IMAGE_SIZE, cardFront, cardVersion } from "@/lib/og/card-image";
 import { getPublishedProfile } from "@/lib/profile/public";
+import { shorten } from "@/lib/profile/format";
 import { VIEW_KEYS, type ViewKey } from "@/lib/profile/schema";
 import { visibleProfile } from "@/lib/profile/views";
 
@@ -23,10 +24,12 @@ export async function generateMetadata({ params }: PageProps<"/[username]">): Pr
     ...CARD_IMAGE_SIZE,
     alt: `Business card of ${front.name}`,
   };
+  const description = shorten(b.summary, 155) || undefined;
   return {
     title,
-    description: b.summary.slice(0, 200) || undefined,
-    openGraph: { title, description: b.summary.slice(0, 200) || undefined, type: "profile", images: [image] },
+    description,
+    alternates: { canonical: `/${p.username}` },
+    openGraph: { title, description, type: "profile", images: [image] },
     twitter: { card: "summary_large_image", title, images: [image] },
   };
 }

@@ -73,8 +73,12 @@ function Cover({ v, large }: { v: VideoItem; large: boolean }) {
     </span>
   );
   return (
-    <span className="relative block aspect-video overflow-hidden rounded-(--site-radius) bg-(--site-surface)">
-      {v.imageKey ? <ProjectImage src={mediaUrl(v.imageKey)} alt="" fallback={plain} /> : plain}
+    <span className="site-cover relative block aspect-video overflow-hidden rounded-(--site-radius) bg-(--site-surface)">
+      {v.imageKey ? (
+        <ProjectImage src={mediaUrl(v.imageKey)} alt="" fallback={plain} sizes="(min-width: 80rem) 80rem, 100vw" />
+      ) : (
+        plain
+      )}
       <span
         aria-hidden
         className={cn(

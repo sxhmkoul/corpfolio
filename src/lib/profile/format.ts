@@ -54,3 +54,10 @@ export function initials(name: string) {
       .join("") || "?"
   );
 }
+
+/** Text cut to a length at the end of a word, for places that show only so much of it. */
+export function shorten(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max * 0.6)).replace(/[\s,;:.]+$/, "")}…`;
+}

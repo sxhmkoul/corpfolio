@@ -1,27 +1,30 @@
 import { BusinessCard } from "@/components/business-card";
 import { prettyUrl, safeUrl } from "@/lib/profile/format";
 import type { SectionProps } from "../types";
-import { link, prose, SiteButton } from "../ui";
+import { cn } from "@/lib/utils";
+import { link, prose, SiteButton, tap } from "../ui";
 
 /** card: the owner's business card, which turns over, beside the ways to reach them. simple: just the ways. */
 export function Contact({ ctx, layout }: SectionProps) {
   const b = ctx.profile.data.basics;
+  // A very long first name would break across the button.
+  const firstName = b.name.split(" ")[0];
   const ways = (
     <div className="flex flex-col gap-6">
       <p className={prose}>
         {b.email ? "The quickest way to reach me is email." : "Save my contact details to your phone."}
       </p>
-      <ul className="flex flex-col gap-2 text-[1.05rem]">
+      <ul className="flex flex-col text-[1.05rem]">
         {b.email && (
           <li>
-            <a className={link} href={`mailto:${b.email}`}>
+            <a className={cn(link, tap)} href={`mailto:${b.email}`}>
               {b.email}
             </a>
           </li>
         )}
         {b.phone && (
           <li>
-            <a className={link} href={`tel:${b.phone.replace(/\s/g, "")}`}>
+            <a className={cn(link, tap)} href={`tel:${b.phone.replace(/\s/g, "")}`}>
               {b.phone}
             </a>
           </li>
@@ -30,7 +33,7 @@ export function Contact({ ctx, layout }: SectionProps) {
           const href = safeUrl(l.url);
           return href ? (
             <li key={l.id}>
-              <a className={link} href={href} rel="noopener noreferrer me">
+              <a className={cn(link, tap)} href={href} rel="noopener noreferrer me">
                 {l.label ? `${l.label}: ${prettyUrl(l.url)}` : prettyUrl(l.url)}
               </a>
             </li>
@@ -40,7 +43,7 @@ export function Contact({ ctx, layout }: SectionProps) {
       <div className="flex flex-wrap gap-3">
         {b.email && (
           <SiteButton href={`mailto:${b.email}`} primary>
-            Email {b.name.split(" ")[0] || "me"}
+            Email {firstName && firstName.length <= 14 ? firstName : "me"}
           </SiteButton>
         )}
         <SiteButton href={ctx.links.vcf}>Save contact</SiteButton>

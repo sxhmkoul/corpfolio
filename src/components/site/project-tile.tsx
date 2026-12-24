@@ -4,7 +4,10 @@ import type { Project } from "@/lib/profile/schema";
 import { cn } from "@/lib/utils";
 import { ProjectImage } from "./project-image";
 import { tileImage } from "./project-media";
-import { display, link, muted, Tag } from "./ui";
+import { display, link, muted, Tag, tap } from "./ui";
+
+/** Where a project lives, when it is somewhere a reader can go. */
+const projectHref = (p: Project) => (p.kind === "writeup" ? null : safeUrl(p.link));
 
 /** The title panel: what a tile shows when it has no image, or its image fails to load. */
 function TitlePanel({ p }: { p: Project }) {
@@ -30,29 +33,48 @@ function TitlePanel({ p }: { p: Project }) {
 }
 
 /** The project's picture, framed, falling back to the title panel if it fails to load. Null with no picture. */
-export function ProjectPicture({ p, className }: { p: Project; className?: string }) {
+export function ProjectPicture({
+  p,
+  className,
+  linked = true,
+  sizes,
+}: {
+  p: Project;
+  className?: string;
+  /** False where the picture already sits inside a link. */
+  linked?: boolean;
+  sizes?: string;
+}) {
   const img = tileImage(p);
   if (!img) return null;
-  return (
-    <div
-      className={cn(
-        "overflow-hidden rounded-(--site-radius) border border-(--site-rule) bg-(--site-surface)",
-        className,
-      )}
-    >
-      <ProjectImage
-        src={img.src}
-        alt={img.source === "screenshot" ? `Screenshot of ${p.title}` : p.title}
-        fallback={<TitlePanel p={p} />}
-        top={img.source === "screenshot"}
-      />
-    </div>
+  const frame = cn(
+    "site-cover block overflow-hidden rounded-(--site-radius) border border-(--site-rule) bg-(--site-surface)",
+    className,
+  );
+  const picture = (
+    <ProjectImage
+      src={img.src}
+      alt={img.source === "screenshot" ? `Screenshot of ${p.title}` : p.title}
+      fallback={<TitlePanel p={p} />}
+      top={img.source === "screenshot"}
+      sizes={sizes}
+    />
+  );
+  const href = linked ? projectHref(p) : null;
+  // The same address is a link under the title, so the keyboard doesn't stop at it twice.
+  return href ? (
+    <a href={href} rel="noopener noreferrer" tabIndex={-1} className={frame}>
+      {picture}
+    </a>
+  ) : (
+    <div className={frame}>{picture}</div>
   );
 }
 
 /** The project's picture, or its title panel when it has none, so a row of work never has a gap. */
-export function ProjectThumb({ p, className }: { p: Project; className?: string }) {
-  if (tileImage(p)) return <ProjectPicture p={p} className={className} />;
+export function ProjectThumb({ className, ...rest }: Parameters<typeof ProjectPicture>[0]) {
+  const { p } = rest;
+  if (tileImage(p)) return <ProjectPicture {...rest} className={className} />;
   return (
     <div className={cn("overflow-hidden rounded-(--site-radius) border border-(--site-rule)", className)}>
       <TitlePanel p={p} />
@@ -86,18 +108,18 @@ function Languages({ p }: { p: Project }) {
 
 /** The line under a title: where the work lives, or that it is private. */
 export function ProjectMeta({ p }: { p: Project }) {
-  const href = safeUrl(p.link);
+  const href = projectHref(p);
   const parts: React.ReactNode[] = [];
   if (p.role) parts.push(<span key="role">{p.role}</span>);
   if (p.kind === "writeup" && p.confidential) parts.push(<span key="private">Private work, shared with you</span>);
-  if (href && p.kind !== "writeup")
+  if (href)
     parts.push(
-      <a key="link" className={link} href={href} rel="noopener noreferrer">
+      <a key="link" className={cn(link, tap)} href={href} rel="noopener noreferrer">
         {p.kind === "repo" ? `View on GitHub` : prettyUrl(p.link)}
       </a>,
     );
   if (parts.length === 0) return null;
-  return <p className={cn("flex flex-wrap gap-x-4 gap-y-1 text-[0.95rem]", muted)}>{parts}</p>;
+  return <p className={cn("flex flex-wrap items-center gap-x-4 text-[0.95rem]", muted)}>{parts}</p>;
 }
 
 /** Problem, what the owner did and the result: the body of a case study. */
@@ -132,7 +154,7 @@ export function WriteupImages({ p }: { p: Project }) {
       {p.images.map((key) => (
         <div
           key={key}
-          className="aspect-[4/3] overflow-hidden rounded-(--site-radius) border border-(--site-rule) bg-(--site-surface)"
+          className="site-cover aspect-[4/3] overflow-hidden rounded-(--site-radius) border border-(--site-rule) bg-(--site-surface)"
         >
           <ProjectImage src={mediaUrl(key)} alt={`From ${p.title}`} fallback={null} />
         </div>
@@ -146,9 +168,10 @@ export const projectLead = (p: Project) => p.outcome || p.problem || (p.kind ===
 
 /**
  * One project in the grid layout: picture, title, meta and the short version of its story. Work with
- * no picture (private write-ups, repositories) is one text tile, so its title is not shown twice.
+ * no picture (private write-ups, repositories) is one text tile, so its title is not shown twice. `wide` is for
+ * a tile with a row to itself: the picture and the words stand side by side.
  */
-export function ProjectTile({ p }: { p: Project }) {
+export function ProjectTile({ p, wide = false }: { p: Project; wide?: boolean }) {
   const lead = projectLead(p);
   const hasPicture = tileImage(p) !== null;
   const body = (
@@ -173,14 +196,24 @@ export function ProjectTile({ p }: { p: Project }) {
     return (
       <article
         data-part="tile"
-        className="flex min-h-56 flex-col justify-between gap-6 rounded-(--site-radius) border border-(--site-rule) bg-(--site-surface) p-6 sm:p-8"
+        className={cn(
+          wide && "sm:col-span-full",
+          "flex min-h-56 flex-col justify-between gap-6 rounded-(--site-radius) border border-(--site-rule) bg-(--site-surface) p-6 sm:p-8",
+        )}
       >
         {body}
       </article>
     );
   }
   return (
-    <article data-part="tile" className="flex flex-col gap-4">
+    <article
+      data-part="tile"
+      className={
+        wide
+          ? "grid items-end gap-4 sm:col-span-full sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] sm:gap-10"
+          : "flex flex-col gap-4"
+      }
+    >
       <ProjectPicture p={p} className="aspect-[16/10]" />
       {body}
     </article>
