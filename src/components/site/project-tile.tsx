@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { prettyUrl, safeUrl } from "@/lib/profile/format";
 import { mediaUrl } from "@/lib/media/url";
 import type { Project } from "@/lib/profile/schema";
@@ -109,7 +110,7 @@ function Languages({ p }: { p: Project }) {
 /** The line under a title: where the work lives, or that it is private. */
 export function ProjectMeta({ p }: { p: Project }) {
   const href = projectHref(p);
-  const parts: React.ReactNode[] = [];
+  const parts: ReactNode[] = [];
   if (p.role) parts.push(<span key="role">{p.role}</span>);
   if (p.kind === "writeup" && p.confidential) parts.push(<span key="private">Private work, shared with you</span>);
   if (href)
@@ -122,27 +123,99 @@ export function ProjectMeta({ p }: { p: Project }) {
   return <p className={cn("flex flex-wrap items-center gap-x-4 text-[0.95rem]", muted)}>{parts}</p>;
 }
 
-/** Problem, what the owner did and the result: the body of a case study. */
+/** Past this many letters, text shortened to three lines is likely to be cut off. */
+const FITS = 180;
+
+type Row = readonly [term: string, text: string];
+const storyOf = (p: Project): Row[] =>
+  (
+    [
+      ["The problem", p.problem],
+      ["What I did", p.work],
+      ["Result", p.outcome],
+    ] as const
+  ).filter(([, text]) => text);
+
+const hasImages = (p: Project) => p.kind === "writeup" && p.images.length > 0;
+
+/** Opens the rest of a project where it stands. It needs no script, so it always works. */
+function ReadMore({ p, children }: { p: Project; children?: ReactNode }) {
+  const name = <span className="sr-only">: {p.title}</span>;
+  return (
+    <details className="group/more">
+      <summary
+        className={cn(link, tap, "w-fit cursor-pointer list-none font-semibold [&::-webkit-details-marker]:hidden")}
+      >
+        <span className="group-open/more:hidden">Read the case study{name}</span>
+        <span className="hidden group-open/more:inline">Close the case study{name}</span>
+      </summary>
+      <div className="flex flex-col gap-6 pt-3">{children}</div>
+    </details>
+  );
+}
+
+function Rows({ rows, clamp, className }: { rows: Row[]; clamp?: string; className?: string }) {
+  return (
+    <dl className={cn("flex max-w-[65ch] flex-col leading-[1.6]", className)}>
+      {rows.map(([term, text]) => (
+        <div key={term}>
+          <dt className="font-semibold">{term}</dt>
+          <dd className={clamp}>{text}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/**
+ * Problem, what the owner did and the result: the body of a case study. `compact` shortens long parts to
+ * three lines until the reader opens it.
+ */
 export function CaseStudy({ p, compact = false }: { p: Project; compact?: boolean }) {
-  const rows = [
-    ["The problem", p.problem],
-    ["What I did", p.work],
-    ["Result", p.outcome],
-  ].filter(([, t]) => t);
-  if (rows.length === 0) {
+  const rows = storyOf(p);
+  if (rows.length === 0 && !(compact && hasImages(p))) {
     return p.kind === "repo" && p.repo.description ? (
       <p className="max-w-[65ch] leading-[1.6]">{p.repo.description}</p>
     ) : null;
   }
+  if (!compact) return <Rows rows={rows} className="gap-4" />;
+  const more = hasImages(p) || rows.some(([, text]) => text.length > FITS);
   return (
-    <dl className={cn("flex max-w-[65ch] flex-col leading-[1.6]", compact ? "gap-2" : "gap-4")}>
-      {rows.map(([term, text]) => (
-        <div key={term}>
-          <dt className="font-semibold">{term}</dt>
-          <dd className={cn(compact && "line-clamp-3")}>{text}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="group/study flex flex-col gap-2">
+      <Rows
+        rows={rows}
+        className="gap-2 group-has-[details[open]]/study:gap-4"
+        clamp="line-clamp-3 group-has-[details[open]]/study:line-clamp-none"
+      />
+      {more && (
+        <ReadMore p={p}>
+          <WriteupImages p={p} />
+        </ReadMore>
+      )}
+    </div>
+  );
+}
+
+/** The line that says most about a project, and the rest of its story behind "Read the case study". */
+export function ProjectStory({ p, className }: { p: Project; className?: string }) {
+  const lead = projectLead(p);
+  const rest = storyOf(p).filter(([, text]) => text !== lead);
+  const more = rest.length > 0 || hasImages(p) || lead.length > FITS * 2;
+  if (!lead && !more) return null;
+  return (
+    <div className="group/study flex flex-col gap-1">
+      {lead && (
+        <p className={cn("max-w-[60ch] leading-[1.6] group-has-[details[open]]/study:line-clamp-none", className)}>
+          {lead}
+        </p>
+      )}
+      {more && (
+        <ReadMore p={p}>
+          {rest.length > 0 && <Rows rows={rest} className="gap-4" />}
+          <WriteupImages p={p} />
+        </ReadMore>
+      )}
+    </div>
   );
 }
 
@@ -164,7 +237,7 @@ export function WriteupImages({ p }: { p: Project }) {
 }
 
 /** The one line that says most about a project: its result, else the problem it solved. */
-export const projectLead = (p: Project) => p.outcome || p.problem || (p.kind === "repo" ? p.repo.description : "");
+const projectLead = (p: Project) => p.outcome || p.problem || (p.kind === "repo" ? p.repo.description : "");
 
 /**
  * One project in the grid layout: picture, title, meta and the short version of its story. Work with
@@ -172,7 +245,6 @@ export const projectLead = (p: Project) => p.outcome || p.problem || (p.kind ===
  * a tile with a row to itself: the picture and the words stand side by side.
  */
 export function ProjectTile({ p, wide = false }: { p: Project; wide?: boolean }) {
-  const lead = projectLead(p);
   const hasPicture = tileImage(p) !== null;
   const body = (
     <div className="flex flex-col gap-2">
@@ -185,7 +257,7 @@ export function ProjectTile({ p, wide = false }: { p: Project; wide?: boolean })
         {p.title}
       </h3>
       <ProjectMeta p={p} />
-      {lead && <p className="line-clamp-4 max-w-[60ch] leading-[1.6]">{lead}</p>}
+      <ProjectStory p={p} className="line-clamp-4" />
       <div className="mt-1 flex flex-col gap-2">
         <Languages p={p} />
         <Tags p={p} />
@@ -210,7 +282,7 @@ export function ProjectTile({ p, wide = false }: { p: Project; wide?: boolean })
       data-part="tile"
       className={
         wide
-          ? "grid items-end gap-4 sm:col-span-full sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] sm:gap-10"
+          ? "grid items-end gap-4 has-[details[open]]:items-start sm:col-span-full sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] sm:gap-10"
           : "flex flex-col gap-4"
       }
     >

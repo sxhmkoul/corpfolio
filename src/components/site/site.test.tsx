@@ -429,6 +429,29 @@ describe("project tiles", () => {
     for (const t of ["Bank migration", "Old core", "Moved it", "No downtime"]) expect(shared).toContain(t);
   });
 
+  it("lets readers open the whole case study in every layout, once each part, without a script", () => {
+    const long = (word: string) => `${word} ${"detail ".repeat(40)}end-${word}`;
+    const study = { id: "p1", kind: "writeup", title: "Checkout", images: ["u/extra0000.png"] };
+    const story = { problem: long("problem"), work: long("work"), outcome: long("outcome") };
+    for (const layout of SECTION_LAYOUTS.projects) {
+      const html = render(
+        profileDataSchema.parse({
+          projects: [{ ...study, ...story }],
+          site: { sections: [{ key: "projects", layout }] },
+        }),
+      );
+      for (const part of ["problem", "work", "outcome"]) expect(html.split(`end-${part}`), layout).toHaveLength(2);
+      expect(html, layout).toContain("extra0000.png");
+      // Either all of it is there to read, or there is a way to open the rest.
+      if (html.includes("line-clamp")) expect(html, layout).toContain("Read the case study");
+    }
+  });
+
+  it("offers nothing to open when a project has only the one line", () => {
+    const data = profileDataSchema.parse({ projects: [{ id: "p1", title: "Checkout", outcome: "Faster." }] });
+    expect(render(data)).not.toContain("Read the case study");
+  });
+
   it("shows a confidential write-up's extra images only on links that allow it (R16)", () => {
     const d = withSite(
       profileDataSchema.parse({

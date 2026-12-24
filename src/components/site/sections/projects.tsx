@@ -2,7 +2,7 @@ import type { SectionProps } from "../types";
 import { tileImage } from "../project-media";
 import {
   CaseStudy,
-  projectLead,
+  ProjectStory,
   ProjectMeta,
   ProjectPicture,
   ProjectThumb,
@@ -43,7 +43,10 @@ export function Projects({ ctx, layout }: SectionProps) {
         {rest.length > 0 && (
           <div
             data-items=""
-            className={cn("grid gap-x-8 gap-y-12", columns === 3 ? "md:grid-cols-3" : "sm:grid-cols-2")}
+            className={cn(
+              "grid gap-x-8 gap-y-12 has-[details[open]]:items-start",
+              columns === 3 ? "md:grid-cols-3" : "sm:grid-cols-2",
+            )}
           >
             {rest.map((p, i) => (
               <ProjectTile key={p.id} p={p} wide={columns === 2 && rest.length % 2 === 1 && i === rest.length - 1} />
@@ -67,7 +70,7 @@ export function Projects({ ctx, layout }: SectionProps) {
               <ProjectMeta p={p} />
             </div>
             <div className="flex flex-col gap-3 md:pt-2">
-              {projectLead(p) && <p className="max-w-[60ch] leading-[1.6]">{projectLead(p)}</p>}
+              <ProjectStory p={p} />
               <Tags p={p} />
             </div>
           </li>
@@ -93,7 +96,7 @@ export function Projects({ ctx, layout }: SectionProps) {
             <div className="flex flex-col gap-2">
               <h3 className="text-[1.3rem] leading-snug font-semibold">{p.title}</h3>
               <ProjectMeta p={p} />
-              {projectLead(p) && <p className="line-clamp-4 leading-[1.6]">{projectLead(p)}</p>}
+              <ProjectStory p={p} className="line-clamp-4" />
             </div>
           </li>
         ))}
@@ -141,7 +144,7 @@ export function Projects({ ctx, layout }: SectionProps) {
     );
   }
   return (
-    <div data-items="" className="grid gap-x-10 gap-y-14 sm:grid-cols-2">
+    <div data-items="" className="grid gap-x-10 gap-y-14 has-[details[open]]:items-start sm:grid-cols-2">
       {projects.map((p, i) => (
         // An odd one out takes the whole last row instead of leaving a hole beside it.
         <ProjectTile key={p.id} p={p} wide={projects.length % 2 === 1 && i === projects.length - 1} />
