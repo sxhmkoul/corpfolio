@@ -16,7 +16,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <Link
             href="/app"
             aria-label="Corpfolio"
-            className="-mr-3 flex h-14 shrink-0 items-center pr-3 text-lead font-extrabold tracking-[-0.02em] text-white"
+            className="-mr-3 flex h-14 min-w-9 shrink-0 items-center pr-3 text-lead font-extrabold tracking-[-0.02em] text-white"
           >
             C<span className="max-sm:hidden">orpfolio</span>
           </Link>

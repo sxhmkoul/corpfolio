@@ -14,20 +14,20 @@ export default function Home() {
     <div className="overflow-x-clip">
       <SkipLink />
       <header className="app-bar sticky top-0 z-20">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
-          <Link href="/" className="flex h-11 items-center text-title font-extrabold tracking-[-0.02em] text-white">
+        <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between px-5 sm:px-8">
+          <Link href="/" className="flex min-h-11 items-center text-title font-extrabold tracking-[-0.02em] text-white">
             Corpfolio
           </Link>
-          <nav className="flex items-center gap-1 text-small">
+          <nav className="flex flex-wrap items-center gap-1 text-small">
             <Link
               href="/demo/minimal"
-              className="flex h-11 items-center border-b-2 border-transparent px-3 font-semibold text-on-ink-muted transition-colors hover:border-white hover:text-white"
+              className="flex min-h-11 items-center border-b-2 border-transparent px-3 font-semibold text-on-ink-muted transition-colors hover:border-white hover:text-white"
             >
               Example
             </Link>
             <Link
               href="/login"
-              className="flex h-11 items-center border border-white bg-white px-4 font-semibold text-ink transition-colors hover:bg-ink hover:text-white"
+              className="flex min-h-11 items-center border border-white bg-white px-4 font-semibold text-ink transition-colors hover:bg-ink hover:text-white"
             >
               Sign in
             </Link>
@@ -150,7 +150,7 @@ export default function Home() {
 
           <section className="border-t border-rule">
             <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 py-24 sm:px-8 md:grid-cols-[1.2fr_1fr]">
-              <div>
+              <div className="min-w-0">
                 <h2 className="max-w-[20ch] text-headline font-extrabold sm:text-display">
                   Your next recruiter or client is one link away.
                 </h2>

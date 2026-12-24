@@ -125,7 +125,7 @@ export function CardDesigner({ initial, ...card }: Props) {
 
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-small font-semibold">Typeface</legend>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(7rem,100%),1fr))] gap-2">
             {CARD_FONT_KEYS.map((f) => (
               <button
                 key={f}

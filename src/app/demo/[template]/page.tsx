@@ -31,14 +31,14 @@ export default async function DemoPage({ params }: PageProps<"/demo/[template]">
           Corpfolio
         </Link>
         <span className="text-slate max-sm:hidden">Example site in</span>
-        <nav aria-label="Themes" className="flex">
+        <nav aria-label="Themes" className="flex flex-wrap">
           {TEMPLATE_KEYS.map((t) => (
             <Link
               key={t}
               href={`/demo/${t}`}
               aria-current={t === template ? "page" : undefined}
               className={cn(
-                "flex h-11 items-center px-2.5 transition-colors sm:px-3",
+                "flex min-h-11 items-center px-2.5 transition-colors sm:px-3",
                 t === template ? "bg-ink text-white" : "hover:bg-ink/10",
               )}
             >
@@ -46,7 +46,7 @@ export default async function DemoPage({ params }: PageProps<"/demo/[template]">
             </Link>
           ))}
         </nav>
-        <Link href="/login" className={cn(buttonVariants(), "ml-auto h-11 px-3 sm:px-4")}>
+        <Link href="/login" className={cn(buttonVariants(), "ml-auto min-h-11 px-3 sm:px-4")}>
           Make yours
         </Link>
       </div>
