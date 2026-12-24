@@ -661,6 +661,89 @@ test("the owner adds a gallery, a before-and-after and a booking link", async ({
   await visitor.close();
 });
 
+test("the owner adds a video, companies, current work, questions and counting numbers", async ({
+  page,
+  request,
+  browser,
+}) => {
+  const site = async () => (await request.get(`/${username}?css=off`)).text();
+  await page.goto("/app/profile");
+  const open = async (key: string) => {
+    await page.locator(`#group-${key} > summary`).click();
+    const group = page.locator(`#group-${key}`);
+    await group.getByRole("button", { name: "Add it to your site" }).click();
+    return group;
+  };
+
+  // An address typed without https:// still finds the video's title.
+  const video = await open("video");
+  await video.getByRole("button", { name: "Add a video" }).click();
+  await video.getByLabel("Video address").fill("youtube.com/watch?v=abc");
+  await video.getByLabel("Length").fill("2:40");
+  await expect(video.getByLabel("Title", { exact: true })).toHaveValue(/youtube/i);
+  await video.getByLabel("Title", { exact: true }).fill("Showreel");
+
+  const logos = await open("logos");
+  await logos.getByRole("button", { name: "Add a company" }).click();
+  await logos.getByLabel("Company name").fill("Northwind");
+
+  const now = await open("now");
+  await now.getByRole("button", { name: "Add something you're working on" }).click();
+  await now.getByLabel("What", { exact: true }).fill("Refunds for small shops");
+
+  const faq = await open("faq");
+  await faq.getByRole("button", { name: "Add a question" }).click();
+  await faq.getByLabel("Question", { exact: true }).fill("How soon can you start?");
+  await faq.getByLabel("Answer", { exact: true }).fill("In four weeks.");
+
+  await page.locator("#group-highlights > summary").click();
+  const highlights = page.locator("#group-highlights");
+  await highlights.getByRole("button", { name: "Add a highlight" }).click();
+  await highlights.getByLabel("Number", { exact: true }).last().fill("12,000+");
+  await highlights.getByLabel("What it measures").last().fill("merchants served");
+  await page.locator("#group-site > summary").click();
+  const panel = page.locator("#group-site");
+  const add = panel.getByRole("button", { name: "Highlights", exact: true });
+  if (await add.count()) await add.click();
+  await panel.getByLabel("Layout for Highlights").selectOption("counter");
+  await panel.getByLabel("Layout for Questions and answers").selectOption("accordion");
+
+  await expect
+    .poll(
+      async () => {
+        const html = await site();
+        return ["youtube.com/watch?v=abc", "Northwind", "Refunds for small shops", "In four weeks.", "12,000+"].every(
+          (text) => html.includes(text),
+        );
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+  await expect
+    .poll(async () => {
+      const html = await site();
+      return html.includes('data-layout="counter"') && html.includes('data-layout="accordion"');
+    })
+    .toBe(true);
+  expect(sectionOrder(await site()).at(-1)).toBe("contact");
+
+  const visitor = await browser.newContext();
+  const reader = await visitor.newPage();
+  const elsewhere: string[] = [];
+  reader.on("request", (r) => {
+    if (!/^(data|blob):/.test(r.url()) && new URL(r.url()).hostname !== "localhost") elsewhere.push(r.url());
+  });
+  await reader.goto(`/${username}?css=off`);
+  await expect(reader.getByRole("link", { name: /Showreel/ })).toContainText("Watch on YouTube, 2:40");
+  await reader.locator("#highlights").scrollIntoViewIfNeeded();
+  await expect(reader.locator("#highlights")).toContainText("12,000+", { timeout: 5_000 });
+  await expect(reader.getByText("In four weeks.")).toBeHidden();
+  await reader.getByText("How soon can you start?").click();
+  await expect(reader.getByText("In four weeks.")).toBeVisible();
+  expect(elsewhere).toEqual([]);
+  await visitor.close();
+});
+
 test("changing the link keeps the old one forwarding", async ({ page, request }) => {
   const moved = `${username}-new`;
   await page.goto("/app/settings");
