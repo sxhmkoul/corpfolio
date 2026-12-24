@@ -8,6 +8,7 @@ import { cardDetails } from "@/lib/profile/format";
 import { store } from "@/lib/store";
 import { DownloadIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { ShareLink } from "@/components/share-link";
 import { PublishNow } from "./publish-now";
 import { CardDesigner } from "./card-designer";
 import { CardSkeleton } from "../skeletons";
@@ -72,6 +73,15 @@ async function Card() {
             </p>
             <PublishNow />
           </div>
+        )}
+        {p.published && (
+          <section className={`${group} ${groupPad}`}>
+            <h2 className="text-lead font-semibold">Send your link</h2>
+            <p className="mt-1 text-small text-slate">
+              This card is the picture people see with it in WhatsApp, LinkedIn or Slack.
+            </p>
+            <ShareLink url={url} title={b.name || p.username} className="mt-3" />
+          </section>
         )}
         <section className={`${group} ${groupPad}`}>
           <h2 className="text-lead font-semibold">Download the QR code</h2>

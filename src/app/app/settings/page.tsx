@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
-import { displayHost, isSupabaseConfigured } from "@/lib/config";
+import { displayHost, isSupabaseConfigured, siteUrl } from "@/lib/config";
 import { store } from "@/lib/store";
 import { SettingsForm } from "./settings-form";
 import { SettingsSkeleton } from "../skeletons";
@@ -27,6 +27,7 @@ async function Settings() {
     <SettingsForm
       host={displayHost()}
       username={p.username}
+      publicUrl={`${siteUrl()}/${p.username}`}
       email={user.email}
       canSignOut={isSupabaseConfigured()}
       defaultView={p.defaultView}

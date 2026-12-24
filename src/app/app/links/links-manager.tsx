@@ -61,7 +61,7 @@ export function LinksManager({ links, baseUrl }: { links: ShareLinkWithStats[]; 
     <div className="mt-8 flex flex-col gap-10">
       <form onSubmit={create} className={`${group} ${groupPad}`}>
         <h2 className="text-lead font-semibold">New link</h2>
-        <div className="mt-4 grid gap-5 sm:grid-cols-2">
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label htmlFor="link-label" className="text-small font-semibold">
               Who is it for?
@@ -115,8 +115,8 @@ export function LinksManager({ links, baseUrl }: { links: ShareLinkWithStats[]; 
               ))}
             </select>
           </div>
-          <div className="flex items-start justify-between gap-4 sm:col-span-2">
-            <div>
+          <div className="flex flex-wrap items-start justify-between gap-4 sm:col-span-2">
+            <div className="min-w-0 flex-1 basis-40">
               <label htmlFor="link-confidential" className="text-small font-semibold">
                 Include confidential work
               </label>
@@ -244,8 +244,8 @@ function LinkRow({ link, url }: { link: ShareLinkWithStats; url: string }) {
         </p>
         <OpenStatus link={link} />
       </div>
-      <div className="flex gap-2">
-        <Button variant="outline" onClick={copy} aria-label={`Copy the link for ${link.label}`}>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={copy} aria-label={`Copy link for ${link.label}`}>
           {copied ? <CheckIcon data-icon="inline-start" /> : <CopyIcon data-icon="inline-start" />}
           {copied ? "Copied" : "Copy link"}
         </Button>

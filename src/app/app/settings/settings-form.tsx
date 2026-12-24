@@ -3,6 +3,7 @@
 import { DownloadIcon } from "lucide-react";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { ShareLink } from "@/components/share-link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { group, groupPad, groupRow } from "@/components/ui/group";
@@ -16,6 +17,7 @@ const sectionTitle = "text-lead font-semibold";
 export function SettingsForm(props: {
   host: string;
   username: string;
+  publicUrl: string;
   email: string;
   canSignOut: boolean;
   defaultView: ViewKey;
@@ -64,6 +66,14 @@ export function SettingsForm(props: {
               }}
             />
           </div>
+          {published && (
+            <div className={cn(groupRow, "flex-wrap gap-y-2")}>
+              <p className="mr-auto min-w-0 text-small break-all">
+                {props.host}/{props.username}
+              </p>
+              <ShareLink url={props.publicUrl} title={props.username} />
+            </div>
+          )}
           <div className={cn(groupRow, "flex-wrap gap-y-2")}>
             <label htmlFor="s-view" className="mr-auto font-semibold">
               Public page shows

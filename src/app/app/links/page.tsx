@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
-import { siteUrl } from "@/lib/config";
+import { ShareLink } from "@/components/share-link";
+import { group, groupPad } from "@/components/ui/group";
+import { displayHost, siteUrl } from "@/lib/config";
 import { store } from "@/lib/store";
 import { LinksManager } from "./links-manager";
 import { LinksSkeleton } from "../skeletons";
@@ -28,5 +30,26 @@ async function Links() {
   const profile = await store.getProfileByUser(user.id);
   if (!profile) redirect("/app");
   const links = await store.listShareLinks(user.id);
-  return <LinksManager links={links} baseUrl={`${siteUrl()}/${profile.username}/s/`} />;
+  const url = `${siteUrl()}/${profile.username}`;
+  return (
+    <>
+      {profile.published && (
+        <section
+          aria-labelledby="public-link"
+          className={`${group} ${groupPad} mt-8 flex flex-wrap items-center justify-between gap-4`}
+        >
+          <div className="min-w-0">
+            <h2 id="public-link" className="text-lead font-semibold">
+              Your public link
+            </h2>
+            <a href={url} target="_blank" rel="noreferrer" className="text-small break-all underline">
+              {displayHost()}/{profile.username}
+            </a>
+          </div>
+          <ShareLink url={url} title={profile.data.basics.name || profile.username} />
+        </section>
+      )}
+      <LinksManager links={links} baseUrl={`${url}/s/`} />
+    </>
+  );
 }
