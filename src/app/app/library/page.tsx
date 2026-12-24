@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { layoutNow, PART_GROUPS, withSample, withSampleWork } from "@/lib/profile/library";
 import { canFill, choiceInUse, firstChoice, PALETTES, RECIPES } from "@/lib/profile/looks";
+import { previousOn } from "@/lib/profile/previous";
 import type { ProfileData } from "@/lib/profile/schema";
 import { STYLE_OPTIONS } from "@/lib/profile/site-options";
 import { store } from "@/lib/store";
@@ -30,13 +31,14 @@ export default function LibraryPage() {
 /** Changes when a preview would, so frames reload for new content but not because a design was chosen. */
 const stamp = (value: unknown) => createHash("sha1").update(JSON.stringify(value)).digest("base64url").slice(0, 10);
 
-function stamps({ design, site, retiredMedia, ...content }: ProfileData, template: string) {
+function stamps({ design, site, previousDesign, retiredMedia, ...content }: ProfileData, template: string) {
   void retiredMedia;
   const sections = site.sections.map(({ key, title, image }) => ({ key, title, image }));
   const hero = site.hero.image;
   const styles = site.sections.map((s) => [s.key, ...STYLE_OPTIONS.map((o) => s[o])]);
   return {
     now: stamp([content, template, design, site]),
+    previous: stamp([content, previousDesign, sections, hero]),
     looks: stamp([content, hero, sections, site.sections.map((s) => s.hidden)]),
     parts: stamp([content, hero, sections, template, design, site.hero.surface, site.hero.space, styles]),
   };
@@ -69,11 +71,13 @@ async function LibraryLoader() {
       })),
     })),
   }));
+  const look = { template: p.template, design: p.data.design };
   return (
     <Library
+      hasPrevious={previousOn(p.data.previousDesign, { look, site: p.data.site }) !== null}
       // Looks an owner can't use yet go last.
       looks={looks.sort((a, b) => Number(Boolean(a.needs)) - Number(Boolean(b.needs)))}
-      inUse={choiceInUse(p.data, user.id, { template: p.template, design: p.data.design })}
+      inUse={choiceInUse(p.data, user.id, look)}
       sampleWork={withSampleWork(p.data).sample}
       groups={groups}
       stamps={stamps(p.data, p.template)}

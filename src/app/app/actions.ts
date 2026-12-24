@@ -29,6 +29,7 @@ import type { CssDiagnostic } from "@/lib/custom-css/sanitise";
 import { contentSave, cssSave, cssSwitch } from "@/lib/profile/save";
 import { choosePart, parsePartChoice } from "@/lib/profile/library";
 import { applyArrangement, canFill, chosenLook, makeLook, parseChoice, RECIPES } from "@/lib/profile/looks";
+import { keepPrevious, previousOn, tradePrevious, type StoredSite } from "@/lib/profile/previous";
 import { designReset, parseDesign, parseSiteLook, themeSwitch, type SiteLook } from "@/lib/profile/site-look";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { store } from "@/lib/store";
@@ -375,9 +376,24 @@ export async function switchCustomCss(enabled: unknown): Promise<ActionResult> {
   return ok(undefined);
 }
 
-/** Stores a starter theme and design together, so the two can never disagree. */
-async function storeLook(userId: string, profile: Awaited<ReturnType<typeof ownProfile>>["profile"], look: SiteLook) {
-  await store.updateProfile(userId, { template: look.template, data: { ...profile.data, design: look.design } });
+type OwnProfile = Awaited<ReturnType<typeof ownProfile>>["profile"];
+const storedSite = ({ template, data }: OwnProfile): StoredSite => ({
+  look: { template, design: data.design },
+  site: data.site,
+});
+
+/**
+ * Stores a starter theme and design together, so the two can never disagree. `keep` keeps the design it
+ * replaces, for changes that replace all of it.
+ */
+async function storeLook(userId: string, profile: OwnProfile, look: SiteLook, keep = false) {
+  const now = storedSite(profile);
+  const { data } = profile;
+  const previousDesign = keep ? keepPrevious(data.previousDesign, now, { ...now, look }) : data.previousDesign;
+  await store.updateProfile(userId, {
+    template: look.template,
+    data: { ...data, design: look.design, previousDesign },
+  });
   updateTag(profileTag(profile.username));
 }
 
@@ -395,7 +411,7 @@ export async function chooseTheme(template: unknown): Promise<ActionResult<SiteL
   const { user, profile } = await ownProfile();
   if (!TEMPLATE_KEYS.includes(template as TemplateKey)) return fail("That theme isn't available.");
   const look = themeSwitch(profile.data.design, template as TemplateKey);
-  await storeLook(user.id, profile, look);
+  await storeLook(user.id, profile, look, true);
   return ok({ ...look, previous: { template: profile.template, design: profile.data.design } });
 }
 
@@ -403,24 +419,26 @@ export async function chooseTheme(template: unknown): Promise<ActionResult<SiteL
 export async function resetDesign(): Promise<ActionResult<SiteLook & { previous: SiteLook }>> {
   const { user, profile } = await ownProfile();
   const look = designReset(profile.template);
-  await storeLook(user.id, profile, look);
+  await storeLook(user.id, profile, look, true);
   return ok({ ...look, previous: { template: profile.template, design: profile.data.design } });
 }
 
-/** Everything about how a site looks and is arranged. What the library sets, and what its Undo puts back. */
-export type StoredSite = { look: SiteLook; site: ProfileData["site"] };
 export type SiteChange = StoredSite & { previous: StoredSite };
 
+/** Works out which design to keep from what was kept before, the site as it was and the site as it will be. */
+type Keep = typeof keepPrevious;
+
 /** Stores a look and page together. Pictures the change drops are kept aside for a day, as any save does. */
-async function storeSite(next: (now: StoredSite, data: ProfileData) => StoredSite | string) {
+async function storeSite(next: (now: StoredSite, data: ProfileData) => StoredSite | string, keep?: Keep) {
   const { user, profile } = await ownProfile();
-  const previous = { look: { template: profile.template, design: profile.data.design }, site: profile.data.site };
+  const previous = storedSite(profile);
   const change = next(previous, profile.data);
   if (typeof change === "string") return fail(change);
   const { data, expired } = contentSave(profile.data, { ...profile.data, site: change.site }, user.id);
+  const previousDesign = keep ? keep(data.previousDesign, previous, change) : data.previousDesign;
   await store.updateProfile(user.id, {
     template: change.look.template,
-    data: { ...data, design: change.look.design },
+    data: { ...data, design: change.look.design, previousDesign },
   });
   updateTag(profileTag(profile.username));
   await media.remove(expired).catch(() => undefined);
@@ -436,7 +454,15 @@ export async function applyLook(input: unknown): Promise<ActionResult<SiteChange
     if (!canFill(data, choice.recipe)) return `This look needs ${RECIPES[choice.recipe]!.needs}.`;
     const { look, arrangement } = chosenLook(data, user.id, choice);
     return { look, site: applyArrangement(now.site, arrangement) };
-  });
+  }, keepPrevious);
+}
+
+/** Library: puts back the design a look replaced, however long ago, and keeps the one being left. */
+export async function restorePreviousDesign(): Promise<ActionResult<SiteChange>> {
+  return storeSite(
+    (now, data) => previousOn(data.previousDesign, now) ?? "Your site already has that design.",
+    (_, now, next) => tradePrevious(now, next),
+  );
 }
 
 /** Library: gives one part of the page another design, and shows the section if it was hidden. */
@@ -446,13 +472,24 @@ export async function applyPartDesign(input: unknown): Promise<ActionResult<Site
   return storeSite((now) => ({ ...now, site: choosePart(now.site, choice) }));
 }
 
-/** Undo for the library: puts back the look and page the owner just had. */
-export async function restoreSite(input: unknown): Promise<ActionResult<SiteChange>> {
+/** A look and page sent back by the owner's browser, checked like any save. Null when it isn't one. */
+function parseStoredSite(input: unknown): StoredSite | null {
   const { look, site } = (input ?? {}) as Partial<Record<keyof StoredSite, unknown>>;
   const parsed = profileDataSchema.safeParse({ site });
   const parsedLook = parseSiteLook(look);
-  if (!parsed.success || !parsedLook) return fail("That can't be put back.");
-  return storeSite(() => ({ look: parsedLook, site: parsed.data.site }));
+  return parsed.success && parsedLook ? { look: parsedLook, site: parsed.data.site } : null;
+}
+
+/** Undo for the library: puts back the look and page the owner just had. */
+export async function restoreSite(input: unknown): Promise<ActionResult<SiteChange>> {
+  const back = parseStoredSite(input);
+  return back ? storeSite(() => back) : fail("That can't be put back.");
+}
+
+/** Editor: puts on a finished look made there, and keeps the design it replaces. */
+export async function wearLook(input: unknown): Promise<ActionResult<SiteChange>> {
+  const next = parseStoredSite(input);
+  return next ? storeSite(() => next, keepPrevious) : fail("That look can't be used. Reload the page.");
 }
 
 /** Undo for a theme switch or reset: puts a look the owner just had back. */

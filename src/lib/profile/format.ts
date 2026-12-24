@@ -18,6 +18,10 @@ export function webUrl(raw: string): string | null {
   return url && /\.[^.]+$/.test(new URL(url).hostname) ? url : null;
 }
 
+/** Whether an address can receive mail as written. "localhost" is the built-in local account's. */
+export const isEmail = (raw: string) =>
+  /^[^\s@,;]+@(localhost|[^\s@,;.]+(\.[^\s@,;.]+)*\.[^\s@,;.]{2,})$/.test(raw.trim());
+
 export function prettyUrl(raw: string) {
   return raw.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 }

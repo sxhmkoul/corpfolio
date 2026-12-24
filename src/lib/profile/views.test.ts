@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { profileDataSchema, SECTION_KEYS, SECTION_LAYOUTS, type ProfileData, type SectionKey } from "./schema";
-import { dateRange, displayCompany, hasContent, visibleProfile } from "./views";
+import { dateRange, displayCompany, hasContent, onSite, visibleProfile } from "./views";
 
 const data = profileDataSchema.parse({
   basics: { name: "Ananya Rao", phone: "+91 98765 43210", showPhone: false },
@@ -117,5 +117,34 @@ describe("helpers", () => {
     expect(dateRange("2021", "")).toBe("2021 – present");
     expect(dateRange("", "2020")).toBe("2020");
     expect(dateRange("2019", "2021")).toBe("2019 – 2021");
+  });
+});
+
+describe("onSite", () => {
+  const site = (shown: SectionKey[], extra: object = {}) =>
+    withSite(profileDataSchema.parse({ ...data, ...extra }), shown);
+
+  it("says why readers of the public page don't see a section", () => {
+    expect(onSite(site(["skills"]), "skills", "recruiter")).toBe("shown");
+    expect(onSite(site([]), "skills", "recruiter")).toBe("off");
+    expect(onSite(site(["services"]), "services", "client")).toBe("empty");
+    const services = [{ id: "s1", name: "Audit" }];
+    expect(onSite(site(["services"], { services }), "services", "recruiter")).toBe("view");
+    expect(onSite(site(["services"], { services }), "services", "client")).toBe("shown");
+    const projects = [{ id: "p1", title: "Secret", confidential: true }];
+    expect(onSite(site(["projects"], { projects }), "projects", "recruiter")).toBe("confidential");
+  });
+});
+
+describe("a broken email", () => {
+  it.each(["ananya@", "ananya@example", "a b@example.com", "ananya.example.com"])(
+    "%s never reaches a page",
+    (email) => {
+      expect(visibleProfile(profileDataSchema.parse({ basics: { email } }), "recruiter").data.basics.email).toBe("");
+    },
+  );
+  it("leaves a working one alone", () => {
+    const d = profileDataSchema.parse({ basics: { email: "ananya+jobs@mail.example.co.in" } });
+    expect(visibleProfile(d, "recruiter").data.basics.email).toBe("ananya+jobs@mail.example.co.in");
   });
 });

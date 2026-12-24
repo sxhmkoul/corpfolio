@@ -5,3 +5,12 @@ const SHARED: Partial<Record<SectionKey, string>> = { certifications: "education
 
 /** The id of the editor group that holds a section's content. */
 export const groupFor = (key: SectionKey) => `group-${SHARED[key] ?? key}`;
+
+/** The editor's rows in four sets: what a page needs, what backs it up, what it can add, and how it looks. */
+export const EDITOR_SETS = {
+  essentials: { title: "Essentials", hint: "Who you are, how to reach you, and your work." },
+  proof: { title: "Proof", hint: "Numbers, words and names that back it up." },
+  extras: { title: "Extras", hint: "Add the ones that suit you." },
+  design: { title: "Design", hint: "How your site looks, and who sees what." },
+} as const;
+export type EditorSet = keyof typeof EDITOR_SETS;

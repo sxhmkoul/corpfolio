@@ -76,11 +76,11 @@ describe("site model", () => {
     },
   };
 
-  it("gives a new profile projects, experience and contact, with optional sections hidden", () => {
+  it("gives a new profile its key numbers, projects, experience and contact, with optional sections hidden", () => {
     const shown = emptyProfileData()
       .site.sections.filter((s) => !s.hidden)
       .map((s) => s.key);
-    expect(shown).toEqual(["projects", "experience", "contact"]);
+    expect(shown).toEqual(["highlights", "projects", "experience", "contact"]);
   });
 
   it("builds a site for a record saved before sections existed, in its old recruiter order", () => {

@@ -20,7 +20,7 @@ const text = (max: number) => z.string().trim().max(max).default("");
 
 /**
  * The site's content sections, in their default order. Header, hero and footer are not sections:
- * every site has them. A new site shows projects, experience and contact; the rest are added by the owner.
+ * every site has them. Looks are picked in this order, so changing it changes every look in the library.
  */
 export const SECTION_KEYS = [
   "projects",
@@ -67,6 +67,9 @@ const LEGACY_SECTION_KEYS = [
 ] as const;
 
 const SHOWN_BY_DEFAULT: SectionKey[] = ["projects", "experience", "contact"];
+/** A new site also has its key numbers, right under the introduction. An empty section doesn't show. */
+const NEW_SITE_SHOWS: SectionKey[] = ["highlights", ...SHOWN_BY_DEFAULT];
+const NEW_SITE_ORDER: SectionKey[] = ["highlights", ...SECTION_KEYS.filter((k) => k !== "highlights")];
 
 export const SECTION_LABELS: Record<SectionKey, string> = {
   projects: "Projects and case studies",
@@ -414,9 +417,11 @@ function completeSections(input: z.infer<typeof siteSectionSchema>[]): SiteSecti
     const layouts: readonly string[] = SECTION_LAYOUTS[s.key];
     out.push({ ...s, layout: (layouts.includes(s.layout) ? s.layout : layouts[0]) as SectionLayout });
   }
-  for (const key of SECTION_KEYS) {
+  const isNew = out.length === 0;
+  const shown = isNew ? NEW_SITE_SHOWS : SHOWN_BY_DEFAULT;
+  for (const key of isNew ? NEW_SITE_ORDER : SECTION_KEYS) {
     if (seen.has(key)) continue;
-    const fresh = siteSectionSchema.parse({ key, hidden: !SHOWN_BY_DEFAULT.includes(key) });
+    const fresh = siteSectionSchema.parse({ key, hidden: !shown.includes(key) });
     out.push({ ...fresh, layout: SECTION_LAYOUTS[key][0] });
   }
   return out;
@@ -585,6 +590,22 @@ export const customCssSchema = z
   .prefault({});
 export type CustomCss = z.infer<typeof customCssSchema>;
 
+/**
+ * The design a ready-made look last replaced, so the owner can go back to it long after the Undo has gone.
+ * `replacedBy` is the design put in its place: while the site still wears that one untouched, trying another
+ * look keeps this one. Written only by the server.
+ */
+const previousDesignSchema = z
+  .object({
+    template: z.enum(TEMPLATE_KEYS),
+    design: designSchema,
+    site: siteSchema,
+    replacedBy: z.string().max(4000),
+  })
+  .nullable()
+  .default(null)
+  .catch(null);
+
 const profileDataObject = z.object({
   basics: z
     .object({
@@ -622,6 +643,7 @@ const profileDataObject = z.object({
   site: siteSchema,
   design: designSchema,
   customCss: customCssSchema,
+  previousDesign: previousDesignSchema,
   /**
    * Where a new owner is in setup: import a PDF, then add work, then the editor. Profiles made
    * before setup existed, and every finished one, are "done".

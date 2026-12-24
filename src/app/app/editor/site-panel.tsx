@@ -13,8 +13,9 @@ import {
   type SectionKey,
   type SiteSection,
 } from "@/lib/profile/schema";
+import { cn } from "@/lib/utils";
 import { hasContent } from "@/lib/profile/views";
-import { FOOTER_LAYOUTS, HEADER_LAYOUTS, STYLE_OPTIONS } from "@/lib/profile/site-options";
+import { FOOTER_LAYOUTS, HEADER_LAYOUTS, HERO_LAYOUTS, STYLE_OPTIONS } from "@/lib/profile/site-options";
 import { groupFor } from "./groups";
 import { addSection, moveSection } from "@/lib/profile/site-order";
 import { CustomCssPanel } from "./custom-css-panel";
@@ -44,6 +45,15 @@ export function SitePanel({
   theme: ComponentProps<typeof ThemeEditor>;
   customCss: ComponentProps<typeof CustomCssPanel>;
 }) {
+  /** The part being changed. One at a time, so the page reads as a list and not as fifty controls. */
+  const [selected, setSelected] = useState<string | null>(null);
+  const row = (part: string) => ({
+    selected: selected === part,
+    onSelect: () => {
+      setSelected(selected === part ? null : part);
+      if (selected !== part) onShow(part);
+    },
+  });
   const { header, footer, sections } = data.site;
   const shown = sections.filter((s) => !s.hidden);
   const hidden = sections.filter((s) => s.hidden);
@@ -74,10 +84,11 @@ export function SitePanel({
       <div>
         <h3 className="text-small font-semibold">Page</h3>
         <p className="mt-0.5 text-caption text-slate">
-          In the order readers see it. Sections with nothing in them yet stay off your site.
+          In the order readers see it. Choose a part to change its design or move it. Sections with nothing in them yet
+          stay off your site.
         </p>
         <ol className="mt-3 flex flex-col border border-rule bg-background">
-          <PageRow label="Header">
+          <PageRow label="Header" now={HEADER_LAYOUTS[header.layout]} {...row("header")}>
             <LayoutSelect
               label="Header"
               value={header.layout}
@@ -90,6 +101,8 @@ export function SitePanel({
           </PageRow>
           <PageRow
             label="Introduction"
+            now={HERO_LAYOUTS[data.site.hero.layout].label}
+            {...row("hero")}
             design={
               <>
                 <HeroDesign
@@ -110,6 +123,8 @@ export function SitePanel({
               <PageRow
                 key={s.key}
                 label={label}
+                now={LAYOUT_LABELS[s.layout] ?? s.layout}
+                {...row(s.key)}
                 note={
                   !hasContent(data, s.key) && (
                     <>
@@ -138,30 +153,33 @@ export function SitePanel({
                 move={
                   <>
                     <Button
-                      variant="ghost"
-                      size="icon"
+                      variant="outline"
+                      size="sm"
                       aria-label={`Move ${label} up`}
                       disabled={i === 0}
                       onClick={() => onSections((all) => moveSection(all, s.key, -1))}
                     >
-                      <ArrowUpIcon />
+                      <ArrowUpIcon data-icon="inline-start" aria-hidden />
+                      Move up
                     </Button>
                     <Button
-                      variant="ghost"
-                      size="icon"
+                      variant="outline"
+                      size="sm"
                       aria-label={`Move ${label} down`}
                       disabled={i === shown.length - 1}
                       onClick={() => onSections((all) => moveSection(all, s.key, 1))}
                     >
-                      <ArrowDownIcon />
+                      <ArrowDownIcon data-icon="inline-start" aria-hidden />
+                      Move down
                     </Button>
                     <Button
-                      variant="ghost"
-                      size="icon"
+                      variant="outline"
+                      size="sm"
                       aria-label={`Hide ${label}`}
                       onClick={() => set(s.key, { hidden: true })}
                     >
-                      <EyeOffIcon />
+                      <EyeOffIcon data-icon="inline-start" aria-hidden />
+                      Hide
                     </Button>
                   </>
                 }
@@ -175,7 +193,7 @@ export function SitePanel({
               </PageRow>
             );
           })}
-          <PageRow label="Footer">
+          <PageRow label="Footer" now={FOOTER_LAYOUTS[footer.layout]} {...row("footer")}>
             <LayoutSelect
               label="Footer"
               value={footer.layout}
@@ -242,14 +260,14 @@ function LayoutSelect({
   const id = useId();
   return (
     <>
-      <label htmlFor={id} className="sr-only">
-        Layout for {label}
+      <label htmlFor={id} className="text-small font-semibold">
+        Layout<span className="sr-only"> for {label}</span>
       </label>
       <select
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-8 border border-input bg-card px-2 text-small"
+        className="mt-1.5 h-9 w-full border border-input bg-card px-2.5 text-base md:text-small"
       >
         {Object.entries(options).map(([key, text]) => (
           <option key={key} value={key}>
@@ -261,46 +279,53 @@ function LayoutSelect({
   );
 }
 
-/** One part of the page: its name, its layout, its design behind a button, and where it sits. */
+/** One part of the page. Closed it is a name and its layout; selected, its design and where it sits. */
 function PageRow({
   label,
+  now,
   note,
   children,
   design,
   move,
+  selected,
+  onSelect,
 }: {
   label: string;
+  /** The layout it has now. */
+  now: string;
   note?: ReactNode;
   children?: ReactNode;
   design?: ReactNode;
   move?: ReactNode;
+  selected: boolean;
+  onSelect: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const id = useId();
   return (
-    <li className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 border-b border-rule px-3 py-2 last:border-b-0">
-      <span className="mr-auto min-w-0 text-small font-semibold">{label}</span>
-      {children}
-      {design && (
-        <Button
-          variant={open ? "default" : "outline"}
-          size="sm"
-          aria-expanded={open}
-          aria-controls={id}
-          aria-label={`Design ${label}`}
-          onClick={() => setOpen(!open)}
-        >
-          <SlidersHorizontalIcon data-icon="inline-start" aria-hidden />
-          Design
-        </Button>
-      )}
-      {move && <span className="flex">{move}</span>}
-      {note && <p className="w-full text-caption text-slate">{note}</p>}
-      {design && (
-        <div id={id} hidden={!open} className="w-full">
-          {open && design}
-        </div>
-      )}
+    <li className="border-b border-rule last:border-b-0">
+      <button
+        type="button"
+        aria-expanded={selected}
+        aria-controls={id}
+        onClick={onSelect}
+        className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-ink/[0.03] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink aria-expanded:bg-ink aria-expanded:text-background"
+      >
+        <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4">
+          <span className="text-small font-semibold">{label}</span>
+          <span className={cn("text-small", !selected && "text-slate")}>{now}</span>
+        </span>
+        <SlidersHorizontalIcon className="size-4 shrink-0" aria-hidden />
+      </button>
+      {note && <p className={cn("px-3 pb-2.5 text-caption text-slate", selected && "pt-3")}>{note}</p>}
+      <div id={id} hidden={!selected}>
+        {selected && (
+          <div className="flex flex-col gap-5 border-b border-rule px-3 py-4 last:border-b-0">
+            {move && <div className="flex flex-wrap gap-2">{move}</div>}
+            {children && <div>{children}</div>}
+            {design && <div>{design}</div>}
+          </div>
+        )}
+      </div>
     </li>
   );
 }

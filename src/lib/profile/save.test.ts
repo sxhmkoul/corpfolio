@@ -20,6 +20,14 @@ describe("contentSave", () => {
     expect(saved.customCss.css).toContain("color: red");
   });
 
+  it("keeps the last working email when a broken one arrives, and lets the owner clear it", () => {
+    const stored = data({ basics: { email: "ananya@example.com" } });
+    const after = (email: string) => contentSave(stored, data({ basics: { email } }), OWNER).data.basics.email;
+    expect(after("ananya@exam")).toBe("ananya@example.com");
+    expect(after("")).toBe("");
+    expect(after("new@example.com")).toBe("new@example.com");
+  });
+
   it("does not retire an image that only the stored CSS uses, even when the editor sends older CSS", () => {
     const before = cssSave(data(), `a { background: url(/media/${KEY_A}) }`, OWNER);
     if (!before.ok) throw new Error(before.reason);

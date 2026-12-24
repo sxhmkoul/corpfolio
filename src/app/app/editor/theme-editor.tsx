@@ -20,9 +20,10 @@ import {
   type SiteDesign,
   type TemplateKey,
 } from "@/lib/profile/schema";
+import type { StoredSite } from "@/lib/profile/previous";
 import { designReset, themeSwitch, type SiteLook } from "@/lib/profile/site-look";
 import { cn } from "@/lib/utils";
-import { chooseTheme, resetDesign, restoreSiteLook, saveSiteDesign } from "../actions";
+import { chooseTheme, resetDesign, restoreSiteLook, saveSiteDesign, wearLook } from "../actions";
 import { useLeaveGuard } from "./use-leave-guard";
 
 /** The page half of a finished look, which has its own save: how to take it back, and put it on again. */
@@ -58,8 +59,8 @@ export function ThemeEditor({
 }: {
   look: SiteLook;
   onLook: (look: SiteLook) => void;
-  /** Rearranges the page in a new finished look and returns its theme half, which is saved here. */
-  onTry: () => { name: string; look: SiteLook } & Page;
+  /** Rearranges the page in a new finished look and returns it, to be saved here with the theme. */
+  onTry: () => { name: string } & StoredSite & Page;
 }) {
   const [status, setStatus] = useState<Status>("idle");
   const [, start] = useTransition();
@@ -177,10 +178,10 @@ export function ThemeEditor({
 
   const tryLook = () => {
     const previous = current.current;
-    const { name, look: next, ...page } = onTry();
+    const { name, look: next, site, ...page } = onTry();
     const store = async () => {
-      const res = await restoreSiteLook(next);
-      return res.ok ? { ...res, value: { ...res.value, previous } } : res;
+      const res = await wearLook({ look: next, site });
+      return res.ok ? { ...res, value: { ...res.value.look, previous } } : res;
     };
     replaceLook(next, store, `New look: ${name}`, page);
   };
@@ -287,7 +288,7 @@ export function ThemeEditor({
       </fieldset>
 
       <div className="flex flex-col gap-6">
-        <div className="flex items-baseline justify-between gap-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-4">
           <h3 className="text-small font-semibold">Customise theme</h3>
           <Button variant="outline" size="sm" onClick={resetAll} disabled={!customised}>
             Reset to theme
@@ -308,7 +309,7 @@ export function ThemeEditor({
                 key={part}
                 className={cn(
                   option,
-                  "relative flex h-12 cursor-pointer items-center gap-3 px-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2",
+                  "relative flex min-h-12 cursor-pointer items-center gap-3 px-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2",
                 )}
               >
                 <span className="block size-6 shrink-0 border border-black/15" style={{ background: colors[part] }} />
@@ -321,7 +322,7 @@ export function ThemeEditor({
                   value={colors[part]}
                   aria-label={`${label} colour`}
                   onChange={(e) => setColor(part, e.target.value)}
-                  className="absolute inset-0 cursor-pointer opacity-0"
+                  className="absolute inset-0 size-full cursor-pointer opacity-0"
                 />
               </label>
             ))}

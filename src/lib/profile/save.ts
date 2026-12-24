@@ -1,6 +1,7 @@
 import "server-only";
 import { sanitiseCss } from "@/lib/custom-css/sanitise";
 import { retireMedia } from "@/lib/media/validate";
+import { isEmail } from "./format";
 import { customCssSchema, type ProfileData } from "./schema";
 
 /**
@@ -15,6 +16,12 @@ export function contentSave(stored: ProfileData, incoming: ProfileData, ownerId:
     card: stored.card,
     design: stored.design,
     customCss: stored.customCss,
+    previousDesign: stored.previousDesign,
+    // The editor holds a half-typed address back; this is for a tab that doesn't.
+    basics:
+      isEmail(incoming.basics.email) || !incoming.basics.email
+        ? incoming.basics
+        : { ...incoming.basics, email: stored.basics.email },
   };
   const { retired, expired } = retireMedia(stored, merged, ownerId);
   return { data: { ...merged, retiredMedia: retired }, expired };

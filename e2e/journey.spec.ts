@@ -38,15 +38,27 @@ function cardColours(page: Page) {
     );
 }
 
+/** Opens one part of "Your site", which shows its layout, its design and where it sits. */
+async function selectPart(panel: Locator, label: string) {
+  const row = panel.locator("button[aria-expanded]").filter({ hasText: new RegExp(`^${label}`) });
+  if ((await row.getAttribute("aria-expanded")) === "false") await row.click();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+}
+
 test.describe.configure({ mode: "serial" });
 
 const username = "ananya-e2e";
 
 test("a new owner sets up, publishes and shares their page", async ({ page, browser, request }) => {
-  // Onboarding
+  // The name typed on the landing page is still there after signing in, with a link made from it.
+  await page.goto("/");
+  await page.getByLabel("Your name").fill("Ananya Rao");
+  await page.goto("/login");
+  await expect(page.getByText(/We'll suggest .*\/ananya-rao/)).toBeVisible();
   await page.goto("/app");
   await expect(page.getByRole("heading", { name: "Choose your link" })).toBeVisible();
-  await page.getByLabel("Your name").fill("Ananya Rao");
+  await expect(page.getByLabel("Your name")).toHaveValue("Ananya Rao");
+  await expect(page.getByLabel("Link", { exact: true })).toHaveValue("ananya-rao");
   await page.getByLabel(/What you do/).fill("Product designer for fintech");
   await page.getByLabel("Link", { exact: true }).fill(username);
   await expect(page.getByText(`/${username} is yours if you want it.`)).toBeVisible();
@@ -82,32 +94,38 @@ test("a new owner sets up, publishes and shares their page", async ({ page, brow
   // Nothing is public until Publish is pressed.
   expect((await request.get(`/${username}`)).status()).toBe(404);
 
-  // Review: the import filled the experience; the checklist asks for one result before publishing.
+  // A name, a headline and a way to be reached are enough to publish. The rest is worth adding, and can wait.
   const checklist = page.locator("section[aria-labelledby=setup-title]");
-  await expect(checklist).toBeVisible();
-  const publish = checklist.getByRole("button", { name: "Publish" });
-  await expect(publish).toBeDisabled();
+  await expect(checklist.getByRole("heading", { name: "Get your link out" })).toBeVisible();
+  await expect(checklist.getByText("2 of 3 done")).toBeVisible();
+  await checklist.getByRole("button", { name: "Publish" }).click();
+  await expect(page.getByText("Your page is live")).toBeVisible();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`/${username}$`));
+
+  await expect(checklist.getByRole("heading", { name: "Make your page stronger" })).toBeVisible();
   await checklist.getByRole("button", { name: /Add one result with a number/ }).click();
   await page.getByRole("button", { name: "Add a highlight", exact: true }).click();
   await page.getByRole("textbox", { name: "Number", exact: true }).fill("40%");
   await page.getByRole("textbox", { name: "What it measures" }).fill("faster checkout");
-  await expect(page.getByRole("status").filter({ hasText: "All changes saved" }).first()).toBeVisible({
-    timeout: 10_000,
-  });
-  await expect(checklist.getByText("4 of 5 done")).toBeVisible();
-
-  await expect(publish).toBeEnabled();
-  await publish.click();
-  await expect(page.getByText("Your page is live")).toBeVisible();
+  await expect(page.locator("#group-highlights > summary")).toContainText("1 highlight");
+  await expect(checklist).toHaveCount(0);
+  await expect
+    .poll(async () => (await (await request.get(`/${username}`)).text()).includes("faster checkout"), {
+      timeout: 10_000,
+    })
+    .toBe(true);
 
   // The public page, its preview image and its downloads
   const pub = await request.get(`/${username}`);
   expect(pub.status()).toBe(200);
   const html = await pub.text();
   expect(html).toContain("Ananya Rao");
-  // The site leads with the two pieces of work, before the imported experience.
+  // The number comes first, then the two pieces of work, then the imported experience.
   const order = [...html.matchAll(/<section id="([a-z]+)" aria-labelledby/g)].map((m) => m[1]);
-  expect(order.slice(0, 2)).toEqual(["projects", "experience"]);
+  expect(order.slice(0, 3)).toEqual(["highlights", "projects", "experience"]);
   expect(html).toContain("Checkout redesign");
   expect(html).toContain("A repository captured in fake mode.");
   expect(html).toContain("Northwind Pay");
@@ -218,15 +236,24 @@ test("the owner reshapes their site from the editor", async ({ page, request }) 
   await page.goto("/app/profile");
   await page.locator("#group-site > summary").click();
   const panel = page.locator("#group-site");
-  await expect(panel.getByRole("button", { name: "Move Projects and case studies up" })).toBeDisabled();
+  // Controls show for the selected part only.
+  await expect(panel.getByRole("button", { name: /^(Move|Hide) / })).toHaveCount(0);
+  await selectPart(panel, "Highlights");
+  await expect(panel.getByRole("button", { name: "Move Highlights up" })).toBeDisabled();
 
   // Covers F3: add a section, which lands above Contact; move it up past Experience, hide Experience.
   await panel.getByRole("button", { name: "Skills and tools" }).click();
+  await selectPart(panel, "Skills and tools");
+  await expect(panel.getByRole("button", { name: /^Hide / })).toHaveCount(1);
   await panel.getByRole("button", { name: "Move Skills and tools up" }).focus();
   await page.keyboard.press("Enter");
+  await selectPart(panel, "Experience");
   await panel.getByRole("button", { name: "Hide Experience" }).click();
   await saved();
-  expect(sectionOrder(await site())).toEqual(["projects", "skills", "contact"]);
+  expect(sectionOrder(await site())).toEqual(["highlights", "projects", "skills", "contact"]);
+  // What was hidden says so on its own row, with the way back.
+  const experience = page.locator("#group-experience");
+  await expect(experience.locator("> summary")).toContainText("2 roles, not on your site");
 
   // Switching theme changes the public site; the old Settings control is gone.
   await panel.getByRole("button", { name: /^Ledger/ }).click();
@@ -267,6 +294,7 @@ test("the owner changes their theme and writes their own CSS", async ({ page, re
   await page.locator("#group-site > summary").click();
 
   // The card checks below need the card on the page; the automatic look may have picked the layout without it.
+  await selectPart(panel, "Contact");
   await panel.getByLabel("Layout for Contact").selectOption("card");
 
   // Colours, font and corners reach the public site as the variables the theme resolves to.
@@ -541,13 +569,15 @@ test("the owner designs each part of the page, and tries another look and back",
   await page.locator("#group-site > summary").click();
 
   // An introduction, a header and a footer of their own.
-  await panel.getByRole("button", { name: "Design Introduction" }).click();
+  await selectPart(panel, "Introduction");
   await panel.getByRole("button", { name: "Poster", exact: true }).click();
+  await selectPart(panel, "Header");
   await panel.getByLabel("Layout for Header").selectOption("index");
+  await selectPart(panel, "Footer");
   await panel.getByLabel("Layout for Footer").selectOption("signoff");
 
   // One section's own background, heading and movement. The preview goes to it.
-  await panel.getByRole("button", { name: "Design Contact" }).click();
+  await selectPart(panel, "Contact");
   await panel.getByLabel("Heading text").fill("Hire me");
   await panel.getByLabel("Background").last().selectOption("invert");
   await panel.getByLabel("Movement").selectOption("rise");
@@ -677,8 +707,42 @@ test("the owner picks a look and a section design in the library, and later edit
   // Leave the page as the next tests expect it, without the empty widget.
   await page.goto("/app/profile");
   await page.locator("#group-site > summary").click();
+  await selectPart(page.locator("#group-site"), "Working on now");
   await page.locator("#group-site").getByRole("button", { name: "Hide Working on now" }).click();
   await expect(page.getByText("All changes saved").first()).toBeVisible();
+});
+
+test("the design a look replaced can be put back long after the Undo has gone", async ({ page, request }) => {
+  const site = async () => (await request.get(`/${username}?css=off`)).text();
+  const theme = async () => /data-theme="[^"]*" style="[^"]*"/.exec(await site())![0];
+  const parts = async () => (await site()).match(/<(?:header|section|footer) [^>]*data-section[^>]*>/g)!.join("\n");
+  const own = { theme: await theme(), parts: await parts() };
+  await page.goto("/app/library");
+
+  // Two looks, one after the other: the owner's own mix is what is kept, not the first look.
+  await page.getByRole("button", { name: "Use this look: Dossier" }).click();
+  await expect(page.getByText("Dossier is now your site's look")).toBeVisible();
+  await page
+    .getByRole("button", { name: /^Use this look: / })
+    .and(page.locator(":enabled"))
+    .last()
+    .click();
+  await expect.poll(theme).not.toBe(own.theme);
+  await page.reload();
+  const previous = page.getByRole("region", { name: "Your previous design" });
+  const back = previous.getByRole("button", { name: "Put it back" });
+  await back.click();
+  await expect(page.getByText("Your previous design is back")).toBeVisible();
+  await expect.poll(theme).toBe(own.theme);
+  expect(await parts()).toBe(own.parts);
+
+  // The two trade places, so it can be swapped again.
+  await expect(back).toBeEnabled();
+  await back.click();
+  await expect.poll(theme).not.toBe(own.theme);
+  await expect(back).toBeEnabled();
+  await back.click();
+  await expect.poll(theme).toBe(own.theme);
 });
 
 test("the owner adds a gallery, a before-and-after and a booking link", async ({ page, request, browser }) => {
@@ -787,7 +851,9 @@ test("the owner adds a video, companies, current work, questions and counting nu
   const panel = page.locator("#group-site");
   const add = panel.getByRole("button", { name: "Highlights", exact: true });
   if (await add.count()) await add.click();
+  await selectPart(panel, "Highlights");
   await panel.getByLabel("Layout for Highlights").selectOption("counter");
+  await selectPart(panel, "Questions and answers");
   await panel.getByLabel("Layout for Questions and answers").selectOption("accordion");
 
   await expect
@@ -824,6 +890,26 @@ test("the owner adds a video, companies, current work, questions and counting nu
   await expect(reader.getByText("In four weeks.")).toBeVisible();
   expect(elsewhere).toEqual([]);
   await visitor.close();
+});
+
+test("a half-typed email is never saved, and the last working one stays on the site", async ({ page, request }) => {
+  const site = async () => (await request.get(`/${username}?css=off`)).text();
+  await page.goto("/app/profile");
+  const contact = page.locator("#group-contact");
+  await contact.locator("> summary").click();
+  const email = contact.getByLabel("Email", { exact: true });
+  await email.fill("ananya@example.com");
+  await expect.poll(site, { timeout: 10_000 }).toContain("mailto:ananya@example.com");
+  await email.fill("ananya@exam");
+  await expect(contact.getByRole("alert")).toHaveCount(0);
+  await email.blur();
+  await expect(contact.getByRole("alert")).toContainText("Your page still shows ananya@example.com.");
+  await expect(email).toHaveAttribute("aria-invalid", "true");
+  await page.waitForTimeout(2_000);
+  expect(await site()).toContain("mailto:ananya@example.com");
+  await email.fill("ananya@example.org");
+  await expect(contact.getByRole("alert")).toHaveCount(0);
+  await expect.poll(site, { timeout: 10_000 }).toContain("mailto:ananya@example.org");
 });
 
 test("changing the link keeps the old one forwarding", async ({ page, request }) => {

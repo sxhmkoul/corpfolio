@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { isEmail } from "@/lib/profile/format";
 
 export function newId() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -40,11 +41,16 @@ export function TextField({
   type = "text",
   inputMode,
   autoComplete,
+  error,
+  onBlur,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   hint?: string;
+  /** What is wrong with the value and what to do about it. */
+  error?: string;
+  onBlur?: () => void;
   placeholder?: string;
   maxLength?: number;
   type?: string;
@@ -65,10 +71,61 @@ export function TextField({
         inputMode={inputMode}
         autoComplete={autoComplete ?? "off"}
         className="mt-1.5"
-        aria-describedby={hint ? `${id}-hint` : undefined}
+        onBlur={onBlur}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={[hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined}
       />
+      {error && (
+        <p id={`${id}-error`} role="alert" className="mt-1.5 text-caption font-semibold text-danger">
+          {error}
+        </p>
+      )}
       {hint && <Hint id={`${id}-hint`}>{hint}</Hint>}
     </div>
+  );
+}
+
+/**
+ * The address readers write to. A half-typed one is kept here and never saved, so the last one that works
+ * stays on the owner's page; leaving the field says so.
+ */
+export function EmailField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [typing, setTyping] = useState(false);
+  const shown = draft ?? value;
+  const broken = Boolean(shown.trim()) && !isEmail(shown);
+  const live = isEmail(value) ? ` Your page still shows ${value}.` : "";
+  return (
+    <TextField
+      label={label}
+      type="email"
+      value={shown}
+      onChange={(next) => {
+        setTyping(true);
+        setDraft(next);
+        if (!next.trim() || isEmail(next)) onChange(next.trim());
+      }}
+      onBlur={() => {
+        setTyping(false);
+        if (!broken) setDraft(null);
+      }}
+      error={
+        broken && !typing
+          ? `This isn't a full email address, such as you@example.com, so it isn't saved.${live}`
+          : undefined
+      }
+      maxLength={200}
+      autoComplete="email"
+      inputMode="email"
+    />
   );
 }
 

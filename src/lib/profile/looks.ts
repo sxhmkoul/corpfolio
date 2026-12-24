@@ -391,25 +391,27 @@ export function chosenLook(data: ProfileData, owner: string, { recipe, version, 
   };
 }
 
+/** A whole design as one line of text, to tell whether two are the same whatever the content and its order. */
+export const designText = ({ look, arrangement: { sections, ...rest } }: Pick<MadeLook, "look" | "arrangement">) =>
+  JSON.stringify([
+    look.template,
+    designSchema.parse(look.design),
+    rest.header.layout,
+    rest.footer.layout,
+    rest.hero.layout,
+    rest.hero.surface,
+    rest.hero.space,
+    SECTION_KEYS.map((k) => [sections[k].layout, ...STYLE_OPTIONS.map((o) => sections[k][o])]),
+  ]);
+
 /** The library choice a site is wearing now, or null once the owner has changed anything about it. */
 export function choiceInUse(data: ProfileData, owner: string, look: SiteLook): LookChoice | null {
-  const flat = ({ look, arrangement: { sections, ...rest } }: Pick<MadeLook, "look" | "arrangement">) =>
-    JSON.stringify([
-      look.template,
-      designSchema.parse(look.design),
-      rest.header.layout,
-      rest.footer.layout,
-      rest.hero.layout,
-      rest.hero.surface,
-      rest.hero.space,
-      SECTION_KEYS.map((k) => [sections[k].layout, ...STYLE_OPTIONS.map((o) => sections[k][o])]),
-    ]);
-  const now = flat({ look, arrangement: arrangementOf(data.site) });
+  const now = designText({ look, arrangement: arrangementOf(data.site) });
   for (const recipe of Object.keys(RECIPES))
     for (const palette of RECIPES[recipe]!.palettes)
       for (let version = 0; version < LOOK_VERSIONS; version++) {
         const choice = { recipe, version, palette };
-        if (flat(chosenLook(data, owner, choice)) === now) return choice;
+        if (designText(chosenLook(data, owner, choice)) === now) return choice;
       }
   return null;
 }

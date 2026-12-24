@@ -52,10 +52,10 @@ export function GalleryFields({
         />
       }
       render={(g, update) => (
-        <div className="flex items-start gap-4">
+        <div className="flex flex-wrap items-start gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element -- stored image, any size */}
           <img src={mediaUrl(g.imageKey)} alt="" className="h-20 w-26 shrink-0 border border-rule object-cover" />
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-32">
             <TextField
               label="Caption"
               value={g.caption}

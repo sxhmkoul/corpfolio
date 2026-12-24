@@ -1,4 +1,4 @@
-import type { StoredSite } from "../actions";
+import type { StoredSite } from "@/lib/profile/previous";
 
 /**
  * The latest look or design chosen in the library, for the editor. Next keeps visited editors alive behind

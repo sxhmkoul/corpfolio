@@ -162,9 +162,9 @@ export const sampleProfile: ProfileData = profileDataSchema.parse({
   views: { recruiter: { hidden: [] } },
   site: {
     sections: [
+      "highlights",
       "projects",
       "experience",
-      "highlights",
       "services",
       "testimonials",
       "skills",

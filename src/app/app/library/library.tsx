@@ -13,7 +13,14 @@ import type { PartChoice, PartLayout, SitePart } from "@/lib/profile/library";
 import { LOOK_VERSIONS, type LookChoice, type PaletteKey } from "@/lib/profile/looks";
 import type { SectionKey } from "@/lib/profile/schema";
 import { cn } from "@/lib/utils";
-import { applyLook, applyPartDesign, restoreSite, type ActionResult, type SiteChange } from "../actions";
+import {
+  applyLook,
+  applyPartDesign,
+  restorePreviousDesign,
+  restoreSite,
+  type ActionResult,
+  type SiteChange,
+} from "../actions";
 import { groupFor } from "../editor/groups";
 import { leaveLibraryChange } from "./library-change";
 import { LiveFrame, type FrameSize } from "./live-frame";
@@ -67,6 +74,7 @@ const address = (query: Record<string, string | number>) =>
 export function Library({
   looks,
   inUse,
+  hasPrevious,
   sampleWork,
   groups,
   stamps,
@@ -74,10 +82,12 @@ export function Library({
 }: {
   looks: LibraryLook[];
   inUse: LookChoice | null;
+  /** True when a look replaced a design the owner can go back to. */
+  hasPrevious: boolean;
   /** True while looks are shown on sample work because the owner has added none. */
   sampleWork: boolean;
   groups: LibraryPartGroup[];
-  stamps: { looks: string; parts: string; now: string };
+  stamps: { looks: string; parts: string; now: string; previous: string };
   siteHref: string;
 }) {
   const router = useRouter();
@@ -129,17 +139,25 @@ export function Library({
         onValueChange={(v) => go(v === "parts" ? "hero" : null)}
         className="mt-6 gap-6"
       >
-        <TabsList aria-label="Library" className="group-data-horizontal/tabs:h-11">
-          <TabsTrigger value="looks" className="px-3">
+        <TabsList aria-label="Library" className="max-w-full flex-wrap group-data-horizontal/tabs:h-auto">
+          <TabsTrigger value="looks" className="h-auto min-h-9 flex-auto px-3 whitespace-normal">
             Whole looks
           </TabsTrigger>
-          <TabsTrigger value="parts" className="px-3">
+          <TabsTrigger value="parts" className="h-auto min-h-9 flex-auto px-3 whitespace-normal">
             Sections and widgets
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="looks">
           <YourSite looks={looks} inUse={inUse} src={address({ now: 1, v: stamps.now })} siteHref={siteHref} />
+          {hasPrevious && (
+            <PreviousDesign
+              src={address({ previous: 1, v: stamps.previous })}
+              busy={busy}
+              onUse={() => change(restorePreviousDesign, "Your previous design is back")}
+              onLarge={setLarge}
+            />
+          )}
           <h2 className="mt-10 text-title font-semibold">Ready-made looks</h2>
           <p className="mt-1 max-w-[42rem] text-small text-slate">
             A look sets the colours, fonts and layout of your whole site. Your words, pictures and section order stay.
@@ -218,7 +236,7 @@ function YourSite({
         <p className="max-w-[40rem] text-small text-slate">
           {look
             ? look.blurb
-            : "These are your own choices, so none of the looks below is marked. Choosing one replaces your mix, and Undo brings it back."}
+            : "These are your own choices, so none of the looks below is marked. Choosing one replaces your mix, which is kept here so you can go back to it."}
         </p>
         <p className="flex flex-wrap gap-x-5 text-small font-semibold">
           <a href={siteHref} target="_blank" rel="noreferrer" className={textLink}>
@@ -228,6 +246,46 @@ function YourSite({
             Change it in the editor
           </Link>
         </p>
+      </div>
+    </section>
+  );
+}
+
+/** The design a look replaced, kept until another takes its place. */
+function PreviousDesign({
+  src,
+  busy,
+  onUse,
+  onLarge,
+}: {
+  src: string;
+  busy: boolean;
+  onUse: () => void;
+  onLarge: (shown: Shown) => void;
+}) {
+  const title = "Your previous design";
+  return (
+    <section
+      aria-labelledby="library-previous"
+      className="mt-4 grid border border-rule bg-card sm:grid-cols-[15rem_minmax(0,1fr)]"
+    >
+      <div className="border-b border-rule sm:border-r sm:border-b-0">
+        <Enlarge label={title} onClick={() => onLarge({ title, src, use: onUse, inUse: false })}>
+          <LiveFrame src={src} size={NOW} />
+        </Enlarge>
+      </div>
+      <div className="flex flex-col items-start justify-center gap-3 p-4 sm:px-6">
+        <div>
+          <h2 id="library-previous" className="text-lead font-semibold">
+            {title}
+          </h2>
+          <p className="max-w-[40rem] text-small text-slate">
+            What your site wore before you chose a new look. Anything you&apos;ve written since stays.
+          </p>
+        </div>
+        <Button variant="outline" onClick={onUse} disabled={busy}>
+          Put it back
+        </Button>
       </div>
     </section>
   );

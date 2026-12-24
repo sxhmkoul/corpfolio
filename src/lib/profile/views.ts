@@ -1,4 +1,4 @@
-import { webUrl } from "./format";
+import { isEmail, webUrl } from "./format";
 import type { ProfileData, SectionKey, ViewKey } from "./schema";
 
 /**
@@ -26,7 +26,8 @@ export function visibleProfile(
 
   const projects = showConfidential ? data.projects : data.projects.filter((p) => !p.confidential);
 
-  const basics = data.basics.showPhone ? data.basics : { ...data.basics, phone: "" };
+  const { showPhone, phone, email } = data.basics;
+  const basics = { ...data.basics, phone: showPhone ? phone : "", email: isEmail(email) ? email : "" };
 
   const filtered: ProfileData = { ...data, basics, experience, projects };
 
@@ -62,6 +63,24 @@ export function hasContent(data: ProfileData, key: SectionKey): boolean {
       return data[key].length > 0;
   }
 }
+
+/**
+ * Whether readers of the public page see a section, and if not, why: it has nothing in it, it isn't on the
+ * site, the public page's view leaves it out, or everything in it is confidential.
+ */
+export type OnSite = "shown" | "empty" | "off" | "view" | "confidential";
+export function onSite(data: ProfileData, key: SectionKey, publicView: ViewKey): OnSite {
+  if (!hasContent(data, key)) return "empty";
+  if (data.site.sections.some((s) => s.key === key && s.hidden)) return "off";
+  if (data.views[publicView].hidden.includes(key)) return "view";
+  return hasContent(visibleProfile(data, publicView).data, key) ? "shown" : "confidential";
+}
+
+/** Shows a section in one view of the site. */
+export const showInView = (views: ProfileData["views"], view: keyof ProfileData["views"], key: SectionKey) => ({
+  ...views,
+  [view]: { hidden: views[view].hidden.filter((k) => k !== key) },
+});
 
 export function displayCompany(e: ProfileData["experience"][number], showConfidential: boolean) {
   if (!e.confidential || showConfidential) return e.company;
