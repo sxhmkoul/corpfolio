@@ -32,7 +32,9 @@ async function LibraryPreview({ searchParams }: PageProps<"/preview/library">) {
   let shown: { data: ProfileData; template: TemplateKey; only?: SitePart } | undefined;
   const part = parsePartChoice(query);
   const choice = parseChoice({ ...query, version: Number(query.version) });
-  if (part) shown = { data: partPreview(p.data, part), template: p.template, only: part.part };
+  // The owner's site as it is, to compare the choices with.
+  if (query.now) shown = { data: p.data, template: p.template };
+  else if (part) shown = { data: partPreview(p.data, part), template: p.template, only: part.part };
   else if (choice && canFill(p.data, choice.recipe)) {
     const { look, arrangement } = chosenLook(p.data, user.id, choice);
     const { data } = withSampleWork(p.data);

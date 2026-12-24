@@ -40,11 +40,12 @@ type Shown = { title: string; src: string; use: () => void; inUse: boolean };
 
 const UNDO_MS = 10_000;
 /** How much of a page a look's card shows: the introduction and the start of the work. */
-const LOOK: FrameSize = { width: 1280, height: 1440 };
+const LOOK: FrameSize = { width: 1280, height: 1000, phone: 620 };
 /** Parts as tall as a screen, parts of a line or two, and the short sections between, which are drawn closer. */
-const TALL: FrameSize = { width: 1280, height: 860 };
-const LINE: FrameSize = { width: 1280, height: 480 };
-const SHORT: FrameSize = { width: 1024, height: 520 };
+const TALL: FrameSize = { width: 1280, height: 860, phone: 560 };
+const LINE: FrameSize = { width: 1280, height: 480, phone: 300 };
+const SHORT: FrameSize = { width: 1024, height: 520, phone: 440 };
+const NOW: FrameSize = { width: 1280, height: 800, phone: 260 };
 const SIZES: Partial<Record<SitePart, FrameSize>> = {
   hero: TALL,
   projects: TALL,
@@ -76,7 +77,7 @@ export function Library({
   /** True while looks are shown on sample work because the owner has added none. */
   sampleWork: boolean;
   groups: LibraryPartGroup[];
-  stamps: { looks: string; parts: string };
+  stamps: { looks: string; parts: string; now: string };
   siteHref: string;
 }) {
   const router = useRouter();
@@ -128,18 +129,19 @@ export function Library({
         onValueChange={(v) => go(v === "parts" ? "hero" : null)}
         className="mt-6 gap-6"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <TabsList aria-label="Library">
-            <TabsTrigger value="looks">Whole looks</TabsTrigger>
-            <TabsTrigger value="parts">Sections and widgets</TabsTrigger>
-          </TabsList>
-          <a href={siteHref} target="_blank" rel="noreferrer" className="text-small font-semibold underline">
-            See your site
-          </a>
-        </div>
+        <TabsList aria-label="Library" className="group-data-horizontal/tabs:h-11">
+          <TabsTrigger value="looks" className="px-3">
+            Whole looks
+          </TabsTrigger>
+          <TabsTrigger value="parts" className="px-3">
+            Sections and widgets
+          </TabsTrigger>
+        </TabsList>
 
         <TabsContent value="looks">
-          <p className="max-w-[42rem] text-small text-slate">
+          <YourSite looks={looks} inUse={inUse} src={address({ now: 1, v: stamps.now })} siteHref={siteHref} />
+          <h2 className="mt-10 text-title font-semibold">Ready-made looks</h2>
+          <p className="mt-1 max-w-[42rem] text-small text-slate">
             A look sets the colours, fonts and layout of your whole site. Your words, pictures and section order stay.
             {sampleWork && " These use sample work until you add yours."}
           </p>
@@ -186,6 +188,53 @@ export function Library({
   );
 }
 
+/** What the owner's site is wearing now, whether that is a ready-made look or a mix of their own. */
+function YourSite({
+  looks,
+  inUse,
+  src,
+  siteHref,
+}: {
+  looks: LibraryLook[];
+  inUse: LookChoice | null;
+  src: string;
+  siteHref: string;
+}) {
+  const look = looks.find((l) => l.recipe === inUse?.recipe);
+  return (
+    <section
+      aria-labelledby="library-now"
+      className="grid border border-ink bg-card ring-1 ring-ink sm:grid-cols-[15rem_minmax(0,1fr)]"
+    >
+      <div className="border-b border-rule sm:border-r sm:border-b-0">
+        <LiveFrame src={src} size={NOW} />
+      </div>
+      <div className="flex flex-col justify-center gap-1 p-4 sm:px-6">
+        <h2 id="library-now" className="flex items-center gap-1.5 text-small font-semibold">
+          <CheckIcon className="size-4" aria-hidden />
+          On your site now
+        </h2>
+        <p className="text-headline font-extrabold">{look ? `${look.name}, in ${inUse!.palette}` : "Your own mix"}</p>
+        <p className="max-w-[40rem] text-small text-slate">
+          {look
+            ? look.blurb
+            : "These are your own choices, so none of the looks below is marked. Choosing one replaces your mix, and Undo brings it back."}
+        </p>
+        <p className="flex flex-wrap gap-x-5 text-small font-semibold">
+          <a href={siteHref} target="_blank" rel="noreferrer" className={textLink}>
+            See your site
+          </a>
+          <Link href="/app/profile#group-site" className={textLink}>
+            Change it in the editor
+          </Link>
+        </p>
+      </div>
+    </section>
+  );
+}
+
+const textLink = "inline-flex min-h-9 items-center underline hover:decoration-2";
+
 function LookCard({
   look,
   inUse,
@@ -207,6 +256,7 @@ function LookCard({
   const used = mine?.version === choice.version && mine.palette === choice.palette;
   const src = address({ ...choice, v: stamp });
   const use = () => onUse(choice);
+  const tone = look.palettes.find((p) => p.key === choice.palette)?.bg;
 
   if (look.needs)
     return (
@@ -214,15 +264,12 @@ function LookCard({
         title={look.name}
         blurb={look.blurb}
         picture={
-          <div
-            className="grid place-items-center bg-mist p-8 text-center"
-            style={{ aspectRatio: `${LOOK.width} / ${LOOK.height}` }}
-          >
+          <div className="grid min-h-40 place-items-center bg-mist p-8 text-center">
             <p className="max-w-[18rem] text-small">
               It needs {look.needs}.{" "}
               <Link
                 href={look.recipe === "gallery" ? "/app/profile#group-projects" : "/app/profile#group-site"}
-                className="font-semibold underline"
+                className={cn(textLink, "font-semibold")}
               >
                 Add one
               </Link>
@@ -238,7 +285,7 @@ function LookCard({
       used={used}
       picture={
         <Enlarge label={look.name} onClick={() => onLarge({ title: look.name, src, use, inUse: used })}>
-          <LiveFrame src={src} size={LOOK} />
+          <LiveFrame src={src} size={LOOK} tone={tone} />
         </Enlarge>
       }
     >
@@ -253,7 +300,7 @@ function LookCard({
               aria-label={`${look.name} in ${p.key}`}
               title={p.key[0]!.toUpperCase() + p.key.slice(1)}
               onClick={() => setChoice((c) => ({ ...c, palette: p.key }))}
-              className="flex h-8 w-12 border border-rule-strong ring-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:ring-2 aria-pressed:ring-ink"
+              className="flex h-9 w-12 border border-rule-strong ring-offset-2 transition-shadow hover:ring-2 hover:ring-ink/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:ring-2 aria-pressed:ring-ink"
             >
               <span className="flex-[2]" style={{ background: p.bg }} />
               <span className="flex-1" style={{ background: p.ink }} />
@@ -263,15 +310,23 @@ function LookCard({
         </div>
       </fieldset>
       <div className="flex flex-wrap gap-2">
-        <Button onClick={use} disabled={busy || used} aria-label={`Use ${look.name}`}>
-          Use this look
+        <Button
+          onClick={use}
+          disabled={busy || used}
+          aria-label={`${used ? "On your site" : "Use this look"}: ${look.name}`}
+        >
+          {used ? "On your site" : "Use this look"}
         </Button>
         <Button
           variant="outline"
           onClick={() => setChoice((c) => ({ ...c, version: (c.version + 1) % LOOK_VERSIONS }))}
           aria-label={`Another version of ${look.name}`}
         >
-          <RefreshCwIcon data-icon="inline-start" aria-hidden />
+          <RefreshCwIcon
+            data-icon="inline-start"
+            aria-hidden
+            className="transition-transform duration-300 ease-out-quint group-hover/button:rotate-90 motion-reduce:transition-none"
+          />
           Another version
         </Button>
       </div>
@@ -324,7 +379,7 @@ function PartPicker({
                     type="button"
                     aria-current={p.key === part.key ? "true" : undefined}
                     onClick={() => onPick(p.key)}
-                    className="w-full border-l-2 border-rule py-1.5 pl-3 text-left text-small transition-colors hover:border-rule-strong focus-visible:outline-2 focus-visible:outline-ink aria-[current]:border-ink aria-[current]:font-semibold"
+                    className="w-full border-l-2 border-rule py-1.5 pl-3 text-left text-small transition-colors hover:border-ink hover:bg-mist focus-visible:outline-2 focus-visible:outline-ink aria-[current]:border-ink aria-[current]:font-semibold"
                   >
                     {p.label}
                   </button>
@@ -337,6 +392,10 @@ function PartPicker({
     </>
   );
 }
+
+/** What a design's button says: the visible words, which its full label starts with. */
+const actionFor = (now: string | null, used: boolean) =>
+  now === null ? "Add to your site" : used ? "On your site" : "Use this design";
 
 function Designs({
   part,
@@ -409,9 +468,9 @@ function Designs({
                   className="self-start"
                   onClick={use}
                   disabled={busy || used}
-                  aria-label={`${part.now === null ? "Add" : "Use"} ${title}`}
+                  aria-label={`${actionFor(part.now, used)}: ${title}`}
                 >
-                  {part.now === null ? "Add to your site" : "Use this design"}
+                  {actionFor(part.now, used)}
                 </Button>
               </Card>
             </li>
@@ -436,7 +495,12 @@ function Card({
   children?: ReactNode;
 }) {
   return (
-    <article className={cn("flex h-full flex-col border bg-card", used ? "border-ink ring-1 ring-ink" : "border-rule")}>
+    <article
+      className={cn(
+        "flex h-full flex-col border bg-card transition-colors",
+        used ? "border-ink ring-1 ring-ink" : "border-rule hover:border-ink",
+      )}
+    >
       <div className="border-b border-rule">{picture}</div>
       <div className="flex flex-1 flex-col gap-4 p-4">
         <div>

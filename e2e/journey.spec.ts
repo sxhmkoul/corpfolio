@@ -627,10 +627,11 @@ test("the owner picks a look and a section design in the library, and later edit
   expect(await theme()).toBe(before.theme);
 
   // Using it changes the live site; Undo puts everything back.
-  const use = page.getByRole("button", { name: "Use Dossier" });
+  const use = page.getByRole("button", { name: /^(Use this look|On your site): Dossier$/ });
   await use.click();
   await expect(page.getByText("Dossier is now your site's look")).toBeVisible();
   await expect(use).toBeDisabled();
+  await expect(page.getByRole("region", { name: "On your site now" })).toContainText("Dossier, in navy");
   await expect.poll(theme).not.toBe(before.theme);
   await page.getByRole("button", { name: "Undo" }).first().click();
   await expect(page.getByText("Put back")).toBeVisible();
@@ -651,7 +652,7 @@ test("the owner picks a look and a section design in the library, and later edit
   await library.click();
   await page.getByRole("tab", { name: "Sections and widgets" }).click();
   await page.getByRole("button", { name: "Footer", exact: true }).click();
-  const other = page.getByRole("button", { name: /^Use Footer, / }).and(page.locator(":enabled"));
+  const other = page.getByRole("button", { name: /^Use this design: Footer, / }).and(page.locator(":enabled"));
   const footer = await tag("footer");
   await other.first().click();
   await expect(page.getByText(/^Footer: /)).toBeVisible();
@@ -661,7 +662,7 @@ test("the owner picks a look and a section design in the library, and later edit
   // An empty widget is shown on sample content that never reaches the site, and leads to filling it in.
   await page.getByRole("button", { name: "Working on now", exact: true }).click();
   await expect(page.getByText("Shown with sample content.")).toBeVisible();
-  await page.getByRole("button", { name: "Add Working on now, List" }).click();
+  await page.getByRole("button", { name: "Add to your site: Working on now, List" }).click();
   await expect(page.getByText("Working on now added to your site")).toBeVisible();
   expect(await site()).not.toContain("Making refunds arrive");
   await page.getByRole("link", { name: "Fill it in so readers see it" }).click();

@@ -36,6 +36,7 @@ function stamps({ design, site, retiredMedia, ...content }: ProfileData, templat
   const hero = site.hero.image;
   const styles = site.sections.map((s) => [s.key, ...STYLE_OPTIONS.map((o) => s[o])]);
   return {
+    now: stamp([content, template, design, site]),
     looks: stamp([content, hero, sections, site.sections.map((s) => s.hidden)]),
     parts: stamp([content, hero, sections, template, design, site.hero.surface, site.hero.space, styles]),
   };
