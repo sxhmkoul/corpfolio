@@ -13,6 +13,10 @@ export const SITE_HEADINGS: Record<SectionKey, string> = {
   certifications: "Certifications",
   gallery: "Gallery",
   compare: "Before and after",
+  video: "Video",
+  logos: "Worked with",
+  now: "Working on now",
+  faq: "Questions",
   booking: "Book a call",
   contact: "Contact",
 };

@@ -1,4 +1,4 @@
-import { bookingUrl } from "./format";
+import { webUrl } from "./format";
 import type { ProfileData, SectionKey, ViewKey } from "./schema";
 
 /**
@@ -48,8 +48,16 @@ export function hasContent(data: ProfileData, key: SectionKey): boolean {
       return data.gallery.some((g) => g.imageKey);
     case "compare":
       return data.compare.some((c) => c.beforeKey && c.afterKey);
+    case "video":
+      return data.video.some((v) => webUrl(v.url));
+    case "logos":
+      return data.logos.some((l) => l.name || l.imageKey);
+    case "now":
+      return data.now.some((n) => n.title);
+    case "faq":
+      return data.faq.some((f) => f.question && f.answer);
     case "booking":
-      return bookingUrl(data.booking.url) !== null;
+      return webUrl(data.booking.url) !== null;
     default:
       return data[key].length > 0;
   }

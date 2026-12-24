@@ -202,6 +202,16 @@ export async function captureWriting(link: string): Promise<ActionResult<Writing
   });
 }
 
+/** Finds a video's title. No picture: a screenshot of a video site shows its page, not the video. */
+export async function captureVideo(link: string): Promise<ActionResult<{ title: string; capturedAt: string }>> {
+  await ownProfile();
+  const url = capturableUrl(link);
+  if (!url) return fail("Use a public web address that starts with http:// or https://.");
+  const r = await capturer().page(url, { screenshot: false });
+  if (!r.ok) return fail("Couldn't read the title just now. The link is kept; you can type the title yourself.");
+  return ok({ title: r.value.title, capturedAt: new Date().toISOString() });
+}
+
 /**
  * Reads a résumé or LinkedIn PDF with Claude and fills the owner's empty fields from it. Nothing the
  * owner typed is overwritten, publishing is unchanged, and the PDF is never stored or logged.

@@ -12,8 +12,8 @@ export function safeUrl(raw: string): string | null {
   }
 }
 
-/** Where a booking link goes, or null until it is a full web address: half-typed text must not reach a page. */
-export function bookingUrl(raw: string): string | null {
+/** A link the owner is typing, or null until it is a full web address: half-typed text must not reach a page. */
+export function webUrl(raw: string): string | null {
   const url = safeUrl(raw);
   return url && /\.[^.]+$/.test(new URL(url).hostname) ? url : null;
 }

@@ -55,6 +55,8 @@ export function mediaKeysIn(data: ProfileData): string[] {
     ...data.writing.map((w) => w.imageKey),
     ...data.gallery.map((g) => g.imageKey),
     ...data.compare.flatMap((c) => [c.beforeKey, c.afterKey]),
+    ...data.video.map((v) => v.imageKey),
+    ...data.logos.map((l) => l.imageKey),
     data.site.hero.image,
     ...data.site.sections.map((s) => s.image),
     // Images the owner's custom CSS names stay in use while it names them.

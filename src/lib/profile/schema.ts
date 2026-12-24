@@ -34,13 +34,25 @@ export const SECTION_KEYS = [
   "certifications",
   "gallery",
   "compare",
+  "video",
+  "logos",
+  "now",
+  "faq",
   "booking",
   "contact",
 ] as const;
 export type SectionKey = (typeof SECTION_KEYS)[number];
 
 /** Sections that do something beyond text. They are sections in every way; the editor only lists them apart. */
-export const WIDGET_KEYS = ["gallery", "compare", "booking"] as const satisfies readonly SectionKey[];
+export const WIDGET_KEYS = [
+  "gallery",
+  "compare",
+  "video",
+  "logos",
+  "now",
+  "faq",
+  "booking",
+] as const satisfies readonly SectionKey[];
 
 /** The sections that existed before the site model; stored view lists only ever name these. */
 const LEGACY_SECTION_KEYS = [
@@ -68,6 +80,10 @@ export const SECTION_LABELS: Record<SectionKey, string> = {
   certifications: "Certifications",
   gallery: "Gallery",
   compare: "Before and after",
+  video: "Video",
+  logos: "Logos",
+  now: "Working on now",
+  faq: "Questions and answers",
   booking: "Booking link",
   contact: "Contact",
 };
@@ -76,7 +92,7 @@ export const SECTION_LABELS: Record<SectionKey, string> = {
 export const SECTION_LAYOUTS = {
   projects: ["grid", "showcase", "stack", "feature", "index", "rail"],
   experience: ["timeline", "compact", "roles", "companies"],
-  highlights: ["stats", "inline"],
+  highlights: ["stats", "inline", "counter"],
   services: ["cards", "list"],
   testimonials: ["quotes", "grid"],
   skills: ["tags", "columns"],
@@ -85,6 +101,10 @@ export const SECTION_LAYOUTS = {
   certifications: ["list", "compact"],
   gallery: ["grid", "mosaic", "rail"],
   compare: ["slider", "side"],
+  video: ["wide", "grid"],
+  logos: ["tiles", "row", "names"],
+  now: ["statement", "list"],
+  faq: ["accordion", "open"],
   booking: ["banner", "details"],
   contact: ["card", "simple"],
 } as const satisfies Record<SectionKey, readonly [string, ...string[]]>;
@@ -115,6 +135,14 @@ export const LAYOUT_LABELS: Record<string, string> = {
   side: "Two pictures",
   banner: "Large invitation",
   details: "With details",
+  counter: "Counting numbers",
+  wide: "One per row",
+  tiles: "White tiles",
+  row: "In a row",
+  names: "Names only",
+  statement: "Large",
+  accordion: "Fold open",
+  open: "All open",
 };
 
 export const VIEW_KEYS = ["recruiter", "client"] as const;
@@ -155,6 +183,7 @@ export const linkSchema = z.object({
   url: text(500),
 });
 
+export const HIGHLIGHTS_MAX = 6;
 export const highlightSchema = z.object({
   id,
   value: text(24),
@@ -298,6 +327,39 @@ export const bookingSchema = z
     hours: text(100),
   })
   .prefault({});
+
+/** A video on the site it is hosted on. The page shows the owner's cover and links there; it never plays here. */
+export const videoSchema = z.object({
+  id,
+  url: text(500),
+  title: text(120),
+  note: text(300),
+  length: text(20),
+  imageKey: mediaKey,
+  capturedAt: text(40),
+});
+
+/** A company, client or publication, by its logo, its name or both. */
+export const logoSchema = z.object({
+  id,
+  name: text(60),
+  imageKey: mediaKey,
+  url: text(500),
+});
+
+export const nowSchema = z.object({
+  id,
+  title: text(140),
+  note: text(300),
+  since: text(40),
+  url: text(500),
+});
+
+export const faqSchema = z.object({
+  id,
+  question: text(160),
+  answer: text(1000),
+});
 
 /**
  * A view hides some sections of the one site; it never reorders them.
@@ -540,7 +602,7 @@ const profileDataObject = z.object({
       links: z.array(linkSchema).max(8).default([]),
     })
     .prefault({}),
-  highlights: z.array(highlightSchema).max(3).default([]),
+  highlights: z.array(highlightSchema).max(HIGHLIGHTS_MAX).default([]),
   experience: z.array(experienceSchema).max(20).default([]),
   projects: z.array(projectSchema).max(12).default([]),
   services: z.array(serviceSchema).max(8).default([]),
@@ -551,6 +613,10 @@ const profileDataObject = z.object({
   writing: z.array(writingSchema).max(12).default([]),
   gallery: z.array(gallerySchema).max(GALLERY_MAX).default([]),
   compare: z.array(comparisonSchema).max(6).default([]),
+  video: z.array(videoSchema).max(6).default([]),
+  logos: z.array(logoSchema).max(24).default([]),
+  now: z.array(nowSchema).max(5).default([]),
+  faq: z.array(faqSchema).max(12).default([]),
   booking: bookingSchema,
   card: cardStyleSchema,
   site: siteSchema,
@@ -596,6 +662,10 @@ export type Writing = z.infer<typeof writingSchema>;
 export type GalleryImage = z.infer<typeof gallerySchema>;
 export type Comparison = z.infer<typeof comparisonSchema>;
 export type Booking = z.infer<typeof bookingSchema>;
+export type Video = z.infer<typeof videoSchema>;
+export type Logo = z.infer<typeof logoSchema>;
+export type NowItem = z.infer<typeof nowSchema>;
+export type Faq = z.infer<typeof faqSchema>;
 
 export function emptyProfileData(): ProfileData {
   return profileDataSchema.parse({});

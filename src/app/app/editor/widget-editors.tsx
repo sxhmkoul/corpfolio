@@ -1,16 +1,27 @@
 "use client";
 
+import { capturableUrl } from "@/lib/capture/address";
 import { mediaUrl } from "@/lib/media/url";
-import { bookingUrl } from "@/lib/profile/format";
+import { webUrl } from "@/lib/profile/format";
 import {
   comparisonSchema,
+  faqSchema,
   GALLERY_MAX,
   gallerySchema,
+  logoSchema,
+  nowSchema,
+  videoSchema,
   type Booking,
   type Comparison,
+  type Faq,
   type GalleryImage,
+  type Logo,
+  type NowItem,
+  type Video,
 } from "@/lib/profile/schema";
-import { ListEditor, newId, TextArea, TextField, type ListChange } from "./fields";
+import { captureVideo } from "../actions";
+import { CaptureButton, useCapture } from "./capture-controls";
+import { ListEditor, newId, TextArea, TextField, type ItemUpdate, type ListChange } from "./fields";
 import { AddImages, ImageField } from "./media-fields";
 
 /** The gallery's pictures: added several at a time, then captioned and put in order. */
@@ -142,11 +153,7 @@ export function BookingFields({ b, onChange }: { b: Booking; onChange: (patch: P
           maxLength={500}
           hint="From Cal.com, Calendly, Google Calendar or any booking page you use."
         />
-        {b.url.trim() && !bookingUrl(b.url) && (
-          <p role="alert" className="text-caption text-danger">
-            That isn&apos;t a full web address yet. Copy the link from your booking page.
-          </p>
-        )}
+        <AddressNote url={b.url} from="your booking page" />
       </div>
       <TextField
         label="Invitation"
@@ -186,5 +193,211 @@ export function BookingFields({ b, onChange }: { b: Booking; onChange: (patch: P
         />
       </div>
     </>
+  );
+}
+
+/** Says when a typed address isn't one a reader could follow yet. */
+function AddressNote({ url, from }: { url: string; from: string }) {
+  if (!url.trim() || webUrl(url)) return null;
+  return (
+    <p role="alert" className="text-caption text-danger">
+      That isn&apos;t a full web address yet. Copy the link from {from}.
+    </p>
+  );
+}
+
+type Fields<T> = { items: T[]; onChange: (change: ListChange<T>) => void };
+
+export function VideoFields({ items, onChange }: Fields<Video>) {
+  return (
+    <ListEditor
+      items={items}
+      onChange={onChange}
+      max={6}
+      addLabel="Add a video"
+      makeItem={() => videoSchema.parse({ id: newId() })}
+      itemTitle={(v) => v.title || "New video"}
+      render={(v, update) => <OneVideo v={v} update={update} />}
+    />
+  );
+}
+
+function OneVideo({ v, update }: { v: Video; update: ItemUpdate<Video> }) {
+  // The lookup needs the full address, which owners often type without https://.
+  const ready = Boolean(capturableUrl(webUrl(v.url) ?? ""));
+  const { capture, capturing, note, capturedFor } = useCapture(
+    (link) => captureVideo(webUrl(link) ?? link),
+    // A lookup that finishes after the owner changed the address is for the old one.
+    (c, link) => update((cur) => (cur.url === link ? { ...c, title: cur.title || c.title.slice(0, 120) } : {})),
+    v.capturedAt ? v.url : "",
+  );
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <div onBlur={() => ready && !v.title && v.url !== capturedFor && capture(v.url)}>
+          <TextField
+            label="Video address"
+            value={v.url}
+            onChange={(url) => update({ url })}
+            type="url"
+            inputMode="url"
+            placeholder="https://youtube.com/watch?v="
+            maxLength={500}
+            hint="From YouTube, Vimeo, Loom or any page with the video on it."
+          />
+        </div>
+        <AddressNote url={v.url} from="the video's page" />
+        {note && !capturing && (
+          <p role="alert" className="text-caption text-danger">
+            {note}
+          </p>
+        )}
+        {ready && (capturing || !v.title) && (
+          <CaptureButton capturing={capturing} captured={false} label="Get title" onClick={() => capture(v.url)} />
+        )}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
+        <TextField label="Title" value={v.title} onChange={(title) => update({ title })} maxLength={120} />
+        <TextField
+          label="Length"
+          value={v.length}
+          onChange={(length) => update({ length })}
+          placeholder="2:40"
+          maxLength={20}
+        />
+      </div>
+      <ImageField
+        label="Cover"
+        value={v.imageKey}
+        onChange={(imageKey) => update({ imageKey })}
+        hint="A still from the video works best. Without one, the title is shown large instead."
+      />
+      <TextArea
+        label="What it shows"
+        value={v.note}
+        onChange={(text) => update({ note: text })}
+        maxLength={300}
+        rows={2}
+      />
+    </>
+  );
+}
+
+export function LogoFields({ items, onChange }: Fields<Logo>) {
+  return (
+    <ListEditor
+      items={items}
+      onChange={onChange}
+      max={24}
+      addLabel="Add a company"
+      makeItem={() => logoSchema.parse({ id: newId() })}
+      itemTitle={(l) => l.name || "New company"}
+      render={(l, update) => (
+        <>
+          <TextField
+            label="Company name"
+            value={l.name}
+            onChange={(name) => update({ name })}
+            maxLength={60}
+            hint="Shown when there's no logo, and read out to people who can't see it."
+          />
+          <ImageField
+            label="Logo"
+            value={l.imageKey}
+            onChange={(imageKey) => update({ imageKey })}
+            hint="A PNG with a clear background works best. If it is hard to see on your site, use the White tiles layout."
+          />
+          <div className="flex flex-col gap-1.5">
+            <TextField
+              label="Link (optional)"
+              value={l.url}
+              onChange={(url) => update({ url })}
+              type="url"
+              inputMode="url"
+              placeholder="https://"
+              maxLength={500}
+            />
+            <AddressNote url={l.url} from="their website" />
+          </div>
+        </>
+      )}
+    />
+  );
+}
+
+export function NowFields({ items, onChange }: Fields<NowItem>) {
+  return (
+    <ListEditor
+      items={items}
+      onChange={onChange}
+      max={5}
+      addLabel="Add something you're working on"
+      makeItem={() => nowSchema.parse({ id: newId() })}
+      itemTitle={(n) => n.title || "New entry"}
+      render={(n, update) => (
+        <>
+          <TextField
+            label="What"
+            value={n.title}
+            onChange={(title) => update({ title })}
+            placeholder="Rebuilding refunds for small shops"
+            maxLength={140}
+          />
+          <TextArea label="A line more" value={n.note} onChange={(note) => update({ note })} maxLength={300} rows={2} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField
+              label="Since"
+              value={n.since}
+              onChange={(since) => update({ since })}
+              placeholder="March 2026"
+              maxLength={40}
+            />
+            <div className="flex flex-col gap-1.5">
+              <TextField
+                label="Link (optional)"
+                value={n.url}
+                onChange={(url) => update({ url })}
+                type="url"
+                inputMode="url"
+                placeholder="https://"
+                maxLength={500}
+              />
+              <AddressNote url={n.url} from="the page" />
+            </div>
+          </div>
+        </>
+      )}
+    />
+  );
+}
+
+export function FaqFields({ items, onChange }: Fields<Faq>) {
+  return (
+    <ListEditor
+      items={items}
+      onChange={onChange}
+      max={12}
+      addLabel="Add a question"
+      makeItem={() => faqSchema.parse({ id: newId() })}
+      itemTitle={(f) => f.question || "New question"}
+      render={(f, update) => (
+        <>
+          <TextField
+            label="Question"
+            value={f.question}
+            onChange={(question) => update({ question })}
+            placeholder="How soon can you start?"
+            maxLength={160}
+          />
+          <TextArea
+            label="Answer"
+            value={f.answer}
+            onChange={(answer) => update({ answer })}
+            maxLength={1000}
+            rows={3}
+          />
+        </>
+      )}
+    />
   );
 }

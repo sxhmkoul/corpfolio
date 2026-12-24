@@ -4,6 +4,7 @@ import { sampleProfile } from "@/lib/profile/sample";
 import {
   SECTION_KEYS,
   SECTION_LAYOUTS,
+  WIDGET_KEYS,
   profileDataSchema,
   type ProfileData,
   type TemplateKey,
@@ -55,6 +56,20 @@ const stocked = profileDataSchema.parse({
     { id: "c2", title: "Half done", beforeKey: "u/before001.png" },
   ],
   booking: { url: "cal.com/ananya", length: "30 minutes", place: "Google Meet" },
+  video: [
+    { id: "v1", url: "youtu.be/abc", title: "Showreel", length: "2:40", imageKey: "u/cover0000.png" },
+    { id: "v2", url: "javascript:alert(1)", title: "Bad address" },
+  ],
+  logos: [
+    { id: "l1", name: "Acme", imageKey: "u/logo00000.png", url: "acme.example" },
+    { id: "l2", name: "Globex", url: "javascript:alert(1)" },
+    { id: "l3" },
+  ],
+  now: [{ id: "n1", title: "Refunds for small shops", since: "March 2026", url: "example.com/refunds" }, { id: "n2" }],
+  faq: [
+    { id: "f1", question: "How soon can you start?", answer: "In four weeks." },
+    { id: "f2", question: "Not answered yet" },
+  ],
 });
 
 /** The same data with exactly these sections shown, in this order, with optional layouts. */
@@ -291,8 +306,54 @@ describe("widgets", () => {
     },
   );
 
+  it("links a video to where it is hosted and loads nothing from there", () => {
+    for (const layout of SECTION_LAYOUTS.video) {
+      const html = render(withSite(stocked, [["video", layout]]));
+      expect(html).toContain('href="https://youtu.be/abc"');
+      expect(html).toContain("Watch on YouTube, 2:40");
+      expect(html).not.toMatch(/<iframe|<video|src="https:/);
+      expect(html).not.toContain("Bad address");
+      expect(html).not.toContain("javascript:");
+    }
+  });
+
+  it("shows a company by its logo, or by name when it has none", () => {
+    for (const layout of ["tiles", "row"]) {
+      const html = render(withSite(stocked, [["logos", layout]]));
+      expect(html).toContain('alt="Acme"');
+      expect(html).toContain('href="https://acme.example/"');
+      expect(html).toContain("Globex");
+      expect(html).not.toContain("javascript:");
+    }
+    const names = render(withSite(stocked, [["logos", "names"]]));
+    expect(names).toContain("Acme");
+    expect(names).not.toContain("u/logo00000.png");
+  });
+
+  it("shows only questions that have an answer, readable without a script", () => {
+    for (const layout of SECTION_LAYOUTS.faq) {
+      const html = render(withSite(stocked, [["faq", layout]]));
+      expect(html).toContain("In four weeks.");
+      expect(html).not.toContain("Not answered yet");
+    }
+    expect(render(withSite(stocked, [["faq", "accordion"]]))).toContain("<details");
+  });
+
+  it("says what the owner is working on and since when", () => {
+    for (const layout of SECTION_LAYOUTS.now) {
+      const html = render(withSite(stocked, [["now", layout]]));
+      expect(html).toContain("Refunds for small shops");
+      expect(html).toContain("Since March 2026");
+    }
+  });
+
+  it("prints counting numbers as the owner wrote them, so they are right without a script", () => {
+    const html = render(withSite(sampleProfile, [["highlights", "counter"]]));
+    for (const h of sampleProfile.highlights) expect(html).toContain(`>${h.value}</span>`);
+  });
+
   it("leaves a widget with nothing in it off the page", () => {
-    const html = render(withSite(sampleProfile, [["gallery"], ["compare"], ["booking"], ["contact"]]));
+    const html = render(withSite(sampleProfile, [...WIDGET_KEYS.map((k) => [k] as [string]), ["contact"]]));
     expect(sectionOrder(html)).toEqual(["contact"]);
   });
 });

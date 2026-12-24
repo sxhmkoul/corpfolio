@@ -50,7 +50,7 @@ describe("profileDataSchema", () => {
   });
 
   it("caps list sizes", () => {
-    const highlights = Array.from({ length: 4 }, (_, i) => ({ id: `h${i}`, value: "1", label: "x" }));
+    const highlights = Array.from({ length: 7 }, (_, i) => ({ id: `h${i}`, value: "1", label: "x" }));
     expect(profileDataSchema.safeParse({ highlights }).success).toBe(false);
   });
 
@@ -169,7 +169,7 @@ describe("site model", () => {
   it("adds the widgets to an older site switched off, so nothing on it changes", () => {
     const d = profileDataSchema.parse({ site: { sections: [{ key: "projects" }, { key: "contact" }] } });
     for (const key of WIDGET_KEYS) expect(d.site.sections.find((s) => s.key === key)?.hidden).toBe(true);
-    expect(d).toMatchObject({ gallery: [], compare: [], booking: { url: "" } });
+    expect(d).toMatchObject({ gallery: [], compare: [], video: [], logos: [], now: [], faq: [], booking: { url: "" } });
   });
 
   it("completes a partial section list so every section appears exactly once", () => {

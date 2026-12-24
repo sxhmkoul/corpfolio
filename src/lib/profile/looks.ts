@@ -65,6 +65,9 @@ export const RECIPES: Record<string, Recipe> = {
     footer: ["line", "signoff"],
     base: { heading: "side" },
     sections: {
+      faq: [{ layout: "open" }],
+      now: [{ layout: "list" }],
+      logos: [{ layout: "names" }],
       booking: [{ layout: "details" }],
       projects: [
         { layout: "index" },
@@ -89,6 +92,10 @@ export const RECIPES: Record<string, Recipe> = {
     footer: ["signoff"],
     base: { heading: "large", divider: "heavy" },
     sections: {
+      highlights: [{ layout: "stats", surface: "invert", divider: "none" }, { layout: "counter" }],
+      video: [{ layout: "wide" }],
+      logos: [{ layout: "names" }, { layout: "tiles" }],
+      now: [{ layout: "statement", surface: "tint" }],
       gallery: [{ layout: "mosaic", width: "wide" }, { layout: "rail" }],
       booking: [{ layout: "banner", surface: "tint" }],
       projects: [
@@ -96,7 +103,6 @@ export const RECIPES: Record<string, Recipe> = {
         { layout: "showcase", enter: "rise" },
       ],
       experience: [{ layout: "companies" }, { layout: "roles", surface: "tint" }],
-      highlights: [{ layout: "stats", surface: "invert", divider: "none" }],
       contact: [{ layout: "simple", surface: "accent", divider: "none" }, { layout: "card" }],
     },
   },
@@ -113,6 +119,11 @@ export const RECIPES: Record<string, Recipe> = {
     footer: ["band", "line"],
     base: { heading: "quiet", divider: "none" },
     sections: {
+      video: [
+        { layout: "wide", width: "wide" },
+        { layout: "grid", width: "wide" },
+      ],
+      logos: [{ layout: "row" }, { layout: "tiles" }],
       gallery: [
         { layout: "mosaic", width: "wide" },
         { layout: "grid", width: "wide", enter: "stagger" },
@@ -139,6 +150,8 @@ export const RECIPES: Record<string, Recipe> = {
     footer: ["band", "line"],
     base: { heading: "side", divider: "heavy", space: "tight" },
     sections: {
+      faq: [{ layout: "open" }],
+      now: [{ layout: "list" }],
       booking: [{ layout: "details" }],
       projects: [
         { layout: "stack" },
@@ -190,6 +203,12 @@ export const RECIPES: Record<string, Recipe> = {
     footer: ["signoff", "band"],
     base: { heading: "large", divider: "none" },
     sections: {
+      highlights: [
+        { layout: "stats", surface: "accent" },
+        { layout: "counter", surface: "accent" },
+      ],
+      now: [{ layout: "statement", surface: "invert" }],
+      faq: [{ layout: "accordion", surface: "tint" }],
       gallery: [{ layout: "grid", surface: "tint" }, { layout: "rail" }],
       booking: [{ layout: "banner", surface: "accent" }],
       projects: [
@@ -200,7 +219,6 @@ export const RECIPES: Record<string, Recipe> = {
         { layout: "roles", surface: "invert" },
         { layout: "companies", surface: "tint" },
       ],
-      highlights: [{ layout: "stats", surface: "accent" }],
       services: [{ layout: "list", surface: "tint" }],
       contact: [{ layout: "simple", surface: "accent" }],
     },
@@ -217,6 +235,8 @@ export const RECIPES: Record<string, Recipe> = {
     footer: ["line", "band"],
     base: { heading: "side", divider: "short" },
     sections: {
+      now: [{ layout: "statement" }, { layout: "list" }],
+      video: [{ layout: "grid" }],
       booking: [{ layout: "details" }],
       projects: [
         { layout: "rail", heading: "above" },
@@ -242,6 +262,8 @@ export const RECIPES: Record<string, Recipe> = {
     footer: ["signoff", "line"],
     base: { heading: "above", divider: "line" },
     sections: {
+      highlights: [{ layout: "counter" }, { layout: "stats", surface: "tint" }],
+      logos: [{ layout: "names", surface: "tint" }, { layout: "tiles" }],
       gallery: [{ layout: "mosaic" }, { layout: "rail" }],
       booking: [{ layout: "banner", surface: "tint" }],
       projects: [{ layout: "feature", enter: "fade" }, { layout: "showcase" }, { layout: "grid" }],

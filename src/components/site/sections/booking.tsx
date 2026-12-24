@@ -1,4 +1,4 @@
-import { bookingUrl } from "@/lib/profile/format";
+import { webUrl } from "@/lib/profile/format";
 import type { SectionProps } from "../types";
 import { display, muted, prose, SiteButton } from "../ui";
 
@@ -8,7 +8,7 @@ import { display, muted, prose, SiteButton } from "../ui";
  */
 export function Booking({ ctx, layout }: SectionProps) {
   const b = ctx.profile.data.booking;
-  const href = bookingUrl(b.url);
+  const href = webUrl(b.url);
   if (!href) return null;
   const host = new URL(href).hostname.replace(/^www\./, "");
   const intro = b.intro || "Pick a time that suits you.";

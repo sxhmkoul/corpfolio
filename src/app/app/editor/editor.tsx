@@ -7,6 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { setupSteps } from "@/lib/profile/progress";
 import {
+  HIGHLIGHTS_MAX,
   projectSchema,
   REMOTE_OPTIONS,
   SECTION_KEYS,
@@ -14,6 +15,7 @@ import {
   STATUS_OPTIONS,
   VIEW_KEYS,
   VIEW_LABELS,
+  WIDGET_KEYS,
   writingSchema,
   type ProfileData,
   type SectionKey,
@@ -46,14 +48,26 @@ type ListKey =
   | "education"
   | "certifications"
   | "gallery"
-  | "compare";
+  | "compare"
+  | "video"
+  | "logos"
+  | "now"
+  | "faq";
 import { ProjectFields } from "./project-editor";
 import { SetupChecklist } from "./setup-checklist";
 import { applyArrangement, arrangementOf, makeLook, type Arrangement } from "@/lib/profile/looks";
 import type { SiteLook } from "@/lib/profile/site-look";
 import { addSection } from "./site-order";
 import { SitePanel } from "./site-panel";
-import { BookingFields, CompareFields, GalleryFields } from "./widget-editors";
+import {
+  BookingFields,
+  CompareFields,
+  FaqFields,
+  GalleryFields,
+  LogoFields,
+  NowFields,
+  VideoFields,
+} from "./widget-editors";
 import { WritingFields } from "./writing-editor";
 import { useAutosave, type SaveState } from "./use-autosave";
 import { usePreviewChannel } from "./use-preview-channel";
@@ -123,7 +137,7 @@ export function Editor({
     return { ...made, undo: () => arrange(before), redo: () => arrange(made.arrangement) };
   };
 
-  const setWidgetList = <K extends "gallery" | "compare">(key: K) => {
+  const setWidgetList = <K extends Exclude<(typeof WIDGET_KEYS)[number], "booking">>(key: K) => {
     const change = setList(key);
     return (c: ListChange<ProfileData[K][number]>) => {
       change(c);
@@ -310,12 +324,12 @@ export function Editor({
           <Group
             id="group-highlights"
             title="Highlights"
-            hint="Up to three results with numbers. These go at the top, where readers look first."
+            hint={`Up to ${HIGHLIGHTS_MAX} results with numbers. Three strong ones beat six. Choose “Counting numbers” as the layout to have them count up.`}
           >
             <ListEditor
               items={data.highlights}
               onChange={setList("highlights")}
-              max={3}
+              max={HIGHLIGHTS_MAX}
               addLabel="Add a highlight"
               makeItem={() => ({ id: newId(), value: "", label: "" })}
               itemTitle={(h) => [h.value, h.label].filter(Boolean).join(" ") || "New highlight"}
@@ -541,6 +555,42 @@ export function Editor({
           >
             {addToSite("compare")}
             <CompareFields items={data.compare} onChange={setWidgetList("compare")} />
+          </Group>
+
+          <Group
+            id="group-video"
+            title="Video"
+            hint="A showreel, a talk or a product demo. Readers see your cover and watch it on YouTube, Vimeo or wherever it lives."
+          >
+            {addToSite("video")}
+            <VideoFields items={data.video} onChange={setWidgetList("video")} />
+          </Group>
+
+          <Group
+            id="group-logos"
+            title="Logos"
+            hint="Companies, clients or publications you've worked with. Only name ones you're allowed to."
+          >
+            {addToSite("logos")}
+            <LogoFields items={data.logos} onChange={setWidgetList("logos")} />
+          </Group>
+
+          <Group
+            id="group-now"
+            title="Working on now"
+            hint="What has your attention at the moment. Keep it current, or hide it."
+          >
+            {addToSite("now")}
+            <NowFields items={data.now} onChange={setWidgetList("now")} />
+          </Group>
+
+          <Group
+            id="group-faq"
+            title="Questions and answers"
+            hint="What people ask before they hire you: notice period, how you charge, where you can work."
+          >
+            {addToSite("faq")}
+            <FaqFields items={data.faq} onChange={setWidgetList("faq")} />
           </Group>
 
           <Group
