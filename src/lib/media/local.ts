@@ -13,8 +13,7 @@ export function localMediaPath(key: string): string | null {
 }
 
 export const localMedia: MediaStore = {
-  async put(ownerId, bytes, type) {
-    const key = newMediaKey(ownerId, IMAGE_EXT[type]);
+  async put(ownerId, bytes, type, key = newMediaKey(ownerId, IMAGE_EXT[type])) {
     const file = localMediaPath(key)!;
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, bytes, { flag: "wx" }); // never overwrite

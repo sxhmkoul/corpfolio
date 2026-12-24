@@ -1,4 +1,5 @@
 import type { ProfileData } from "@/lib/profile/schema";
+import { copiesOf } from "./url";
 
 /** Uploads and screenshots: raster images only, never anything a browser could run. */
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -39,14 +40,17 @@ export function mediaFolder(ownerId: string): string {
   return ownerId.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64) || "owner";
 }
 
-export function newMediaKey(ownerId: string, ext: ImageExt): string {
+/** A new key in the owner's folder. A picture kept with smaller copies has its width in its name (copiesOf). */
+export function newMediaKey(ownerId: string, ext: ImageExt, width?: number): string {
   const bytes = crypto.getRandomValues(new Uint8Array(12));
   const id = btoa(String.fromCharCode(...bytes))
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/, "");
-  return `${mediaFolder(ownerId)}/${id}.${ext}`;
+  return `${mediaFolder(ownerId)}/${id}${width ? `_w${width}` : ""}.${ext}`;
 }
+
+export const copyKeys = (key: string): string[] => copiesOf(key).map((c) => c.name);
 
 /** Every stored image a profile refers to. */
 export function mediaKeysIn(data: ProfileData): string[] {

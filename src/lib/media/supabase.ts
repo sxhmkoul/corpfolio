@@ -18,8 +18,7 @@ function bucket() {
 }
 
 export const supabaseMedia: MediaStore = {
-  async put(ownerId, bytes, type) {
-    const key = newMediaKey(ownerId, IMAGE_EXT[type]);
+  async put(ownerId, bytes, type, key = newMediaKey(ownerId, IMAGE_EXT[type])) {
     const { error } = await bucket().upload(key, bytes, { contentType: type, upsert: false });
     if (error) throw new Error(`Couldn't store the image: ${error.message}`);
     return key;
