@@ -66,7 +66,7 @@ describe("former addresses", () => {
     for (const p of ["/gone-user", "/nobody-here"]) {
       const res = await run(p);
       expect(res.status).not.toBe(308);
-      expect(res.headers.get("x-middleware-rewrite")).toMatch(/\/not-found$/);
+      expect(res.headers.get("x-middleware-rewrite")).toMatch(/\/not-found\/no\/such\/page$/);
     }
   });
 
@@ -78,7 +78,7 @@ describe("former addresses", () => {
     expect((await run("/icon-studio")).headers.get("location")).toBe("https://corpfolio.test/studio-kit");
     const unknown = await run("/iconic");
     expect(unknown.status).not.toBe(308);
-    expect(unknown.headers.get("x-middleware-rewrite")).toMatch(/\/not-found$/);
+    expect(unknown.headers.get("x-middleware-rewrite")).toMatch(/\/not-found\/no\/such\/page$/);
   });
 
   it("doesn't reveal the new address of a site that is turned off, but its private links still forward", async () => {

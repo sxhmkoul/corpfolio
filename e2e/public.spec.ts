@@ -11,12 +11,14 @@ test("the landing page builds a card as you type", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.getByLabel("Your name").fill("Ananya Rao");
   await expect(page.getByText(/\/ananya-rao$/).first()).toBeVisible();
+  // The same name is on the page, the résumé, the scannable card and the closing card.
+  await expect(page.getByText("Ananya Rao", { exact: true })).toHaveCount(5);
   await expectNoSidewaysScroll(page);
 });
 
 test("the card shows contact details on the front and turns over by click or keyboard", async ({ page }) => {
   await page.goto("/");
-  const card = page.getByRole("button", { name: /^Turn the card/ });
+  const card = page.getByRole("button", { name: /^Turn the card/ }).first();
   await expect(card).toHaveAttribute("aria-pressed", "false");
   await expect(card).toHaveAccessibleName(/^Turn the card over.*you@example\.com/);
   await card.click();
@@ -28,7 +30,7 @@ test("the card shows contact details on the front and turns over by click or key
 
 test("the card turns with a sideways drag and settles on the nearest face", async ({ page }) => {
   await page.goto("/");
-  const card = page.getByRole("button", { name: /^Turn the card/ });
+  const card = page.getByRole("button", { name: /^Turn the card/ }).first();
   const box = (await card.boundingBox())!;
   const y = box.y + box.height / 2;
   const dragBy = async (fraction: number) => {
@@ -54,11 +56,48 @@ test("the example profile renders", async ({ page }) => {
   await expectNoSidewaysScroll(page);
 });
 
+test("a link to the landing page has a preview picture", async ({ page, request }) => {
+  await page.goto("/");
+  const address = await page.locator('meta[property="og:image"]').getAttribute("content");
+  const res = await request.get(new URL(address!).pathname);
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toBe("image/png");
+});
+
+test("the keyboard can skip the header", async ({ page }) => {
+  for (const path of ["/", "/demo/minimal"]) {
+    await page.goto(path);
+    const skip = page.getByRole("link", { name: "Skip to content" });
+    await skip.focus();
+    await expect(skip).toBeInViewport();
+    await skip.press("Enter");
+    await expect(page.locator("#content")).toBeFocused();
+  }
+});
+
+test("a site's sections are in a menu on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 760 });
+  await page.goto("/demo/minimal");
+  const menu = page.getByRole("navigation", { name: "On this page" });
+  const button = page.locator("summary", { hasText: "Menu" });
+  await expect(menu).toBeHidden();
+  await button.click();
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await button.click();
+  await menu.getByRole("link", { name: "Contact" }).click();
+  await expect(menu).toBeHidden();
+  await expect(page).toHaveURL(/#contact$/);
+});
+
 test.describe("missing pages are real 404s", () => {
   for (const path of ["/nobody-here", "/x", "/nobody-here/s/abcdefghijkl", "/a.b"]) {
-    test(path, async ({ page }) => {
+    test(path, async ({ page, request }) => {
       const res = await page.goto(path);
       expect(res?.status()).toBe(404);
+      // Said in the first HTML, before any script runs.
+      expect(await (await request.get(path)).text()).toMatch(/<title>Page not found[^]*<h1/);
       await expect(page.getByRole("heading", { name: "There's no page here" })).toBeVisible();
     });
   }

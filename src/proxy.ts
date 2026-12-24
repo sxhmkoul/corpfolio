@@ -9,7 +9,13 @@ const USERNAME = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/;
 const TOKEN = /^[A-Za-z0-9_-]{8,64}$/;
 
 /** Top-level routes that are not usernames. Kept in step with RESERVED_USERNAMES. */
-const APP_ROUTES = new Set(["app", "login", "auth", "preview", "demo", "not-found", "dev", "media"]);
+const APP_ROUTES = new Set(["app", "login", "auth", "preview", "demo", "dev", "media", "opengraph-image"]);
+
+/**
+ * An address no route answers, so Next serves its prerendered not-found page: a real 404 whose first HTML
+ * already says so. A page calling notFound() sends either a 200 or an empty first HTML.
+ */
+const NO_ROUTE = "/not-found/no/such/page";
 
 /** Files under a profile address. They forward from a former address like the page does. */
 const PROFILE_FILE = /^\/([^/]+)\/(?:resume\.pdf|contact\.vcf|card\.png|s\/([^/]+)\/(?:resume\.pdf|card\.png))$/;
@@ -34,7 +40,7 @@ export async function proxy(request: NextRequest) {
         (await forwardFormer(request, username, (current) =>
           token ? shareLinkExists(current, token) : publishedProfileExists(current),
         ));
-      return moved || NextResponse.rewrite(new URL("/not-found", request.url));
+      return moved || NextResponse.rewrite(new URL(NO_ROUTE, request.url));
     }
     return token ? markRepeatOpen(request, token) : NextResponse.next();
   }

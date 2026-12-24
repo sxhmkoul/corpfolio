@@ -735,6 +735,8 @@ export const RESERVED_USERNAMES = new Set([
   "not-found",
   "dev",
   "media",
+  "opengraph-image",
+  "twitter-image",
 ]);
 
 export const usernameSchema = z
