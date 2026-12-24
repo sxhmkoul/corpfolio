@@ -599,6 +599,87 @@ test("the owner designs each part of the page, and tries another look and back",
   await visitor.close();
 });
 
+test("the owner picks a look and a section design in the library, and later edits keep them", async ({
+  page,
+  request,
+}) => {
+  const site = async () => (await request.get(`/${username}?css=off`)).text();
+  const tag = async (part: string) => new RegExp(`<\\w+ [^>]*data-section="${part}"[^>]*>`).exec(await site())![0];
+  const theme = async () => /data-theme="[^"]*" style="[^"]*"/.exec(await site())![0];
+  const headline = page.getByLabel("Headline", { exact: true }).first();
+  const library = page.getByRole("link", { name: "Library", exact: true });
+  const basics = page.locator("#group-basics");
+  await page.goto("/app/profile");
+  if (!(await headline.isVisible())) await basics.locator("summary").first().click();
+  const words = await headline.inputValue();
+
+  // Straight from an unsaved edit to the library: the edit is saved, and the previews show it.
+  await headline.fill("Typed on the way out");
+  await library.click();
+  await expect(page.getByRole("heading", { name: "Dossier", exact: true })).toBeVisible();
+  await expect.poll(site, { timeout: 10_000 }).toContain("Typed on the way out");
+  const before = { theme: await theme(), hero: await tag("hero") };
+
+  // Looking at other versions changes nothing, and doesn't trap the Back button.
+  await page.getByRole("button", { name: "Another version of Dossier" }).click();
+  await page.getByRole("button", { name: "Dossier in navy" }).click();
+  await expect(page.locator('iframe[src*="recipe=dossier&version=1&palette=navy"]')).toBeAttached();
+  expect(await theme()).toBe(before.theme);
+
+  // Using it changes the live site; Undo puts everything back.
+  const use = page.getByRole("button", { name: "Use Dossier" });
+  await use.click();
+  await expect(page.getByText("Dossier is now your site's look")).toBeVisible();
+  await expect(use).toBeDisabled();
+  await expect.poll(theme).not.toBe(before.theme);
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await expect(page.getByText("Put back")).toBeVisible();
+  await expect.poll(theme).toBe(before.theme);
+  expect(await tag("hero")).toBe(before.hero);
+
+  // The editor was kept alive behind the library. Its next save must not bring the old design back.
+  await use.click();
+  await expect.poll(theme).not.toBe(before.theme);
+  const worn = { theme: await theme(), hero: await tag("hero"), header: await tag("header") };
+  await page.goBack();
+  await expect(page).toHaveURL(/\/app\/profile$/);
+  await headline.fill("Typed after going back");
+  await expect.poll(site, { timeout: 10_000 }).toContain("Typed after going back");
+  expect({ theme: await theme(), hero: await tag("hero"), header: await tag("header") }).toEqual(worn);
+
+  // One part's design, from the same library.
+  await library.click();
+  await page.getByRole("tab", { name: "Sections and widgets" }).click();
+  await page.getByRole("button", { name: "Footer", exact: true }).click();
+  const other = page.getByRole("button", { name: /^Use Footer, / }).and(page.locator(":enabled"));
+  const footer = await tag("footer");
+  await other.first().click();
+  await expect(page.getByText(/^Footer: /)).toBeVisible();
+  await expect.poll(() => tag("footer")).not.toBe(footer);
+  const chosen = await tag("footer");
+
+  // An empty widget is shown on sample content that never reaches the site, and leads to filling it in.
+  await page.getByRole("button", { name: "Working on now", exact: true }).click();
+  await expect(page.getByText("Shown with sample content.")).toBeVisible();
+  await page.getByRole("button", { name: "Add Working on now, List" }).click();
+  await expect(page.getByText("Working on now added to your site")).toBeVisible();
+  expect(await site()).not.toContain("Making refunds arrive");
+  await page.getByRole("link", { name: "Fill it in so readers see it" }).click();
+  await expect(page.locator("#group-now")).toHaveAttribute("open", "");
+  await expect(page.locator("#group-now").getByRole("button", { name: "Add it to your site" })).toHaveCount(0);
+
+  await headline.fill(words);
+  await expect.poll(site, { timeout: 10_000 }).not.toContain("Typed after going back");
+  expect(await tag("footer")).toBe(chosen);
+  expect(await theme()).toBe(worn.theme);
+
+  // Leave the page as the next tests expect it, without the empty widget.
+  await page.goto("/app/profile");
+  await page.locator("#group-site > summary").click();
+  await page.locator("#group-site").getByRole("button", { name: "Hide Working on now" }).click();
+  await expect(page.getByText("All changes saved").first()).toBeVisible();
+});
+
 test("the owner adds a gallery, a before-and-after and a booking link", async ({ page, request, browser }) => {
   const site = async () => (await request.get(`/${username}?css=off`)).text();
   const file = (name: string) => ({ name, mimeType: "image/png", buffer: PNG });

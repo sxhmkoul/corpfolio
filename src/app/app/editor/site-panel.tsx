@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import { ArrowDownIcon, ArrowUpIcon, EyeOffIcon, PlusIcon, SlidersHorizontalIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,8 @@ import {
 } from "@/lib/profile/schema";
 import { hasContent } from "@/lib/profile/views";
 import { FOOTER_LAYOUTS, HEADER_LAYOUTS, STYLE_OPTIONS } from "@/lib/profile/site-options";
-import { addSection, moveSection } from "./site-order";
+import { groupFor } from "./groups";
+import { addSection, moveSection } from "@/lib/profile/site-order";
 import { CustomCssPanel } from "./custom-css-panel";
 import { HeroDesign } from "./hero-design";
 import { SectionDesign } from "./section-design";
@@ -89,13 +91,16 @@ export function SitePanel({
           <PageRow
             label="Introduction"
             design={
-              <HeroDesign
-                data={data}
-                onChange={(patch) => {
-                  onSite((site) => ({ ...site, hero: { ...site.hero, ...patch } }));
-                  onShow("hero");
-                }}
-              />
+              <>
+                <HeroDesign
+                  data={data}
+                  onChange={(patch) => {
+                    onSite((site) => ({ ...site, hero: { ...site.hero, ...patch } }));
+                    onShow("hero");
+                  }}
+                />
+                <SeeAll part="hero" />
+              </>
             }
           />
           {shown.map((s, i) => {
@@ -112,7 +117,7 @@ export function SitePanel({
                       <button
                         type="button"
                         className="font-semibold text-ink underline"
-                        onClick={() => openGroup(s.key)}
+                        onClick={() => openGroup(groupFor(s.key))}
                         aria-label={`Fill in ${label}`}
                       >
                         Fill it in
@@ -121,11 +126,14 @@ export function SitePanel({
                   )
                 }
                 design={
-                  <SectionDesign
-                    section={s}
-                    onChange={(patch) => set(s.key, patch)}
-                    onApplyToAll={() => applyToAll(s)}
-                  />
+                  <>
+                    <SectionDesign
+                      section={s}
+                      onChange={(patch) => set(s.key, patch)}
+                      onApplyToAll={() => applyToAll(s)}
+                    />
+                    <SeeAll part={s.key} />
+                  </>
                 }
                 move={
                   <>
@@ -202,14 +210,22 @@ export function SitePanel({
   );
 }
 
-/** Opens the editor group that holds a section's content and brings it into view. */
-function openGroup(key: SectionKey) {
-  const home: Partial<Record<SectionKey, string>> = { certifications: "education", contact: "basics" };
-  const group = document.getElementById(`group-${home[key] ?? key}`);
+/** Opens an editor group and brings it into view. */
+export function openGroup(id: string) {
+  const group = document.getElementById(id);
   if (!(group instanceof HTMLDetailsElement)) return;
   group.open = true;
   group.scrollIntoView();
   group.querySelector("summary")?.focus({ preventScroll: true });
+}
+
+/** The same part's designs side by side, on the owner's own content. */
+function SeeAll({ part }: { part: string }) {
+  return (
+    <Link href={`/app/library?part=${part}`} className="inline-block py-2 text-small font-semibold underline">
+      See every design in the library
+    </Link>
+  );
 }
 
 function LayoutSelect({

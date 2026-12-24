@@ -60,6 +60,8 @@ Seven sections are widgets: gallery, before and after, video, logos, working on 
 
 A new site starts with a finished look picked from its address and content (`src/lib/profile/looks.ts`), and **Try another look** makes a new one with an Undo. A look changes only design: words, pictures, section order and hidden sections stay.
 
+**Library** (`/app/library`) shows every look, and every design of every section and widget, live on the owner's own site. Choosing one saves it at once, with an Undo. A look added to `RECIPES` or a layout added to `SECTION_LAYOUTS` appears there by itself. The browser only sends the name of a choice; the server makes the look again from the stored profile. Where an owner has no content yet, a design is shown on sample content (`src/lib/profile/library.ts`, pictures in `public/samples`), which is never saved to their site.
+
 Owner CSS is checked on the server when saved (`src/lib/custom-css/sanitise.ts`): it keeps ordinary style rules and `@media`, `@supports`, `@container` and `@starting-style`, drops everything else, and allows `url()` only for the owner's own uploaded images. What it drops is listed in the editor with a reason. It is served in its own cascade layer, scoped to the site and stopping at the business card, so it can't reach the app, the editor, other owners' pages or the card. No owner HTML or JavaScript is ever accepted.
 
 The site's Content-Security-Policy (`src/lib/security-policy.ts`) backs the filter: pages load images, fonts and styles only from Corpfolio, plus the Supabase public media bucket when `NEXT_PUBLIC_SUPABASE_URL` is set. Any page can be viewed without owner CSS by adding `?css=off`. The stable names owner CSS can rely on are in `src/components/site/hooks.ts`.

@@ -1,4 +1,4 @@
-import type { ProfileData, SectionKey } from "@/lib/profile/schema";
+import type { ProfileData, SectionKey } from "./schema";
 
 type Sections = ProfileData["site"]["sections"];
 

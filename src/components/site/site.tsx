@@ -1,3 +1,4 @@
+import type { SitePart } from "@/lib/profile/library";
 import type { TemplateKey } from "@/lib/profile/schema";
 import { cn } from "@/lib/utils";
 import { sectionHeading } from "./headings";
@@ -20,6 +21,7 @@ export function Site({
   theme,
   ownerCss = null,
   cssOffHref,
+  only,
   ...rest
 }: SiteContext & {
   theme: TemplateKey;
@@ -27,6 +29,8 @@ export function Site({
   ownerCss?: string | null;
   /** Set when the page is viewed with ?css=off: the address of the styled page. */
   cssOffHref?: string;
+  /** Draws one part of the page by itself, for the library. The header keeps the introduction under it. */
+  only?: SitePart;
 }) {
   const t = resolveTheme(theme, rest.profile.data.design);
   // The card's hint line takes its colour from the resolved theme, not a variable, so owner CSS can't restyle it.
@@ -36,7 +40,10 @@ export function Site({
   });
   const { site } = rest.profile.data;
   const ctx = on("plain");
-  const sections = rest.profile.sections.flatMap((key) => site.sections.find((s) => s.key === key) ?? []);
+  const shows = (part: SitePart) => !only || only === part;
+  const sections = rest.profile.sections.flatMap(
+    (key) => (shows(key) && site.sections.find((s) => s.key === key)) || [],
+  );
   return (
     // Page wrapper: theme variables, every site face and the page background. Owner CSS never reaches it.
     <div data-theme={theme} style={t.vars} className={cn(t.fonts, siteFontClasses, "bg-(--site-bg)")}>
@@ -60,11 +67,12 @@ export function Site({
           className={cn(
             // Owner-typed text can hold long unbroken strings (emails, URLs): wrap them instead of
             // pushing the page sideways on a phone.
+            only === "footer" && "flex flex-col justify-end",
             "min-h-screen bg-(--site-bg) font-(family-name:--site-body) text-(length:--site-body-size) [overflow-wrap:anywhere] text-(--site-ink) selection:bg-(--site-ink) selection:text-(--site-bg)",
           )}
         >
-          <SiteHeader ctx={ctx} layout={site.header.layout} />
-          <Hero ctx={on(site.hero.surface)} />
+          {shows("header") && <SiteHeader ctx={ctx} layout={site.header.layout} />}
+          {(shows("hero") || only === "header") && <Hero ctx={on(site.hero.surface)} />}
           {sections.map((section, i) => (
             <SectionFrame
               key={section.key}
@@ -74,7 +82,7 @@ export function Site({
               ctx={on(surfaceOf(section))}
             />
           ))}
-          <SiteFooter ctx={ctx} layout={site.footer.layout} />
+          {shows("footer") && <SiteFooter ctx={ctx} layout={site.footer.layout} />}
           {sections.some((s) => s.enter !== "none") && <SiteMotion />}
         </div>
         {ownerCss && <OwnerStyle css={ownerCss} />}

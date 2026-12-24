@@ -547,3 +547,18 @@ describe("project tiles", () => {
     });
   });
 });
+
+describe("one part by itself, for the library", () => {
+  const only = (part: Parameters<typeof Site>[0]["only"]) =>
+    renderToStaticMarkup(<Site theme="minimal" {...ctx(stocked)} only={part} />).match(/data-section="[^"]+"/g);
+
+  it("draws that part and nothing else", () => {
+    expect(only("hero")).toEqual(['data-section="hero"']);
+    expect(only("footer")).toEqual(['data-section="footer"']);
+    expect(only("projects")).toEqual(['data-section="projects"']);
+  });
+
+  it("keeps the introduction under a header, which has nothing to sit on otherwise", () => {
+    expect(only("header")).toEqual(['data-section="header"', 'data-section="hero"']);
+  });
+});

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { ShuffleIcon } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FONT_PAIRINGS } from "@/components/site/font-pairings";
 import { siteFontClasses } from "@/components/site/site-fonts";
@@ -188,8 +189,18 @@ export function ThemeEditor({
 
   useEffect(
     () => () => {
+      // Leaving for another page: send a colour still waiting, once. The editor may be kept and shown again.
       clearTimeout(timer.current);
-      if (pending.current) void saveSiteDesign(pending.current);
+      const design = pending.current;
+      pending.current = null;
+      if (!design) return;
+      saveSiteDesign(design).then(
+        (res) => {
+          if (res.ok) stored.current = { template: stored.current.template, design };
+          setStatus(res.ok ? "saved" : "error");
+        },
+        () => setStatus("error"),
+      );
     },
     [],
   );
@@ -219,10 +230,15 @@ export function ThemeEditor({
             Changes colours, fonts and layouts across the whole site. Your words, pictures and section order stay.
           </p>
         </div>
-        <Button onClick={tryLook}>
-          <ShuffleIcon data-icon="inline-start" aria-hidden />
-          Try another look
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={tryLook}>
+            <ShuffleIcon data-icon="inline-start" aria-hidden />
+            Try another look
+          </Button>
+          <Link href="/app/library" className={buttonVariants()}>
+            Browse the library
+          </Link>
+        </div>
       </div>
 
       <fieldset>

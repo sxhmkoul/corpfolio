@@ -27,7 +27,6 @@ export function useAutosave(data: ProfileData, updatedAt: string) {
   const latest = useRef(data);
   const attempt = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const first = useRef(true);
   const kind = useRef<SaveState["kind"]>("saved");
   useEffect(() => {
     kind.current = state.kind;
@@ -35,7 +34,10 @@ export function useAutosave(data: ProfileData, updatedAt: string) {
 
   const schedule = useCallback((fn: () => void, ms: number) => {
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(fn, ms);
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      fn();
+    }, ms);
   }, []);
 
   // The save routine reschedules itself, so it lives in a ref the timers call through.
@@ -75,11 +77,9 @@ export function useAutosave(data: ProfileData, updatedAt: string) {
   }, [run, schedule]);
 
   useEffect(() => {
+    // Unchanged on the first render, and when the owner comes back to an editor that was kept in the background.
+    if (latest.current === data) return;
     latest.current = data;
-    if (first.current) {
-      first.current = false;
-      return;
-    }
     setState({ kind: "dirty" });
     schedule(run, DEBOUNCE_MS);
   }, [data, run, schedule]);
@@ -89,12 +89,14 @@ export function useAutosave(data: ProfileData, updatedAt: string) {
       if (kind.current === "offline" || kind.current === "retrying") schedule(run, 0);
     };
     const offline = () => setState((s) => (s.kind === "saved" ? s : { kind: "offline" }));
+    if (navigator.onLine) online(); // back online while another page was open
     window.addEventListener("online", online);
     window.addEventListener("offline", offline);
     return () => {
       window.removeEventListener("online", online);
       window.removeEventListener("offline", offline);
-      if (timer.current) clearTimeout(timer.current);
+      // Leaving for another page: send what is waiting now, so that page works from the owner's latest edits.
+      if (timer.current) schedule(run, 0);
     };
   }, [run, schedule]);
 

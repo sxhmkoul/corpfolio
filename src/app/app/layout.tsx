@@ -11,8 +11,12 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
     <div className="min-h-screen">
       <header className="app-bar sticky top-0 z-20">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 sm:gap-6 sm:px-6">
-          <Link href="/" className="shrink-0 text-body font-extrabold tracking-[-0.02em] text-white sm:text-lead">
-            Corpfolio
+          <Link
+            href="/"
+            aria-label="Corpfolio"
+            className="shrink-0 text-lead font-extrabold tracking-[-0.02em] text-white"
+          >
+            C<span className="max-sm:hidden">orpfolio</span>
           </Link>
           <AppNav />
           <div className="ml-auto hidden text-small text-on-ink-muted md:block">

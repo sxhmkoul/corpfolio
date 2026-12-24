@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { profileDataSchema } from "@/lib/profile/schema";
+import { profileDataSchema } from "./schema";
 import { addSection, moveSection } from "./site-order";
 
 const sections = profileDataSchema.parse({

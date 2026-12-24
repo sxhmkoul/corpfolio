@@ -137,6 +137,7 @@ export const config = {
   matcher: [
     "/app/:path*",
     "/preview",
+    "/preview/library",
     "/login",
     "/auth/:path*",
     "/:username",

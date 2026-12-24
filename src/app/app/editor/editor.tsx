@@ -57,8 +57,9 @@ import { ProjectFields } from "./project-editor";
 import { SetupChecklist } from "./setup-checklist";
 import { applyArrangement, arrangementOf, makeLook, type Arrangement } from "@/lib/profile/looks";
 import type { SiteLook } from "@/lib/profile/site-look";
-import { addSection } from "./site-order";
-import { SitePanel } from "./site-panel";
+import { addSection } from "@/lib/profile/site-order";
+import { latestLibraryChange } from "../library/library-change";
+import { openGroup, SitePanel } from "./site-panel";
 import {
   BookingFields,
   CompareFields,
@@ -124,6 +125,21 @@ export function Editor({
   const setBasics = (patch: Partial<ProfileData["basics"]>) =>
     setData((d) => ({ ...d, basics: { ...d.basics, ...patch } }));
   const b = data.basics;
+
+  /** Counts changes made in the library, so the theme controls start again from the new look. */
+  const [revision, setRevision] = useState(0);
+  const seen = useRef<number | null>(null);
+  // Next keeps this editor alive while other pages are open, and runs this each time it is shown again.
+  useEffect(() => {
+    const change = latestLibraryChange();
+    if (seen.current !== null && change && change.id !== seen.current) {
+      setData((d) => ({ ...d, site: change.site }));
+      setLook(change.look);
+      setRevision((n) => n + 1);
+    }
+    seen.current = change?.id ?? 0; // a new editor was loaded with everything chosen so far
+    if (window.location.hash.startsWith("#group-")) openGroup(window.location.hash.slice(1));
+  }, []);
 
   const recipe = useRef<string>(undefined);
   const arrange = (a: Arrangement) => setData((d) => ({ ...d, site: applyArrangement(d.site, a) }));
@@ -200,6 +216,7 @@ export function Editor({
             hint="How your whole site looks, then each part of the page on its own."
           >
             <SitePanel
+              key={revision}
               data={data}
               onSite={(change) => setData((d) => ({ ...d, site: change(d.site) }))}
               onShow={showPart}

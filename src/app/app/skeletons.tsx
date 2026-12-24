@@ -85,3 +85,16 @@ export function SettingsSkeleton() {
     </div>
   );
 }
+
+export function LibrarySkeleton() {
+  return (
+    <div className="mt-6" aria-busy="true" aria-label="Loading the library">
+      <Bone className="h-9 w-72" />
+      <div className="mt-16 grid gap-6 md:grid-cols-2">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Bone key={i} className="aspect-[4/5] w-full" />
+        ))}
+      </div>
+    </div>
+  );
+}

@@ -17,6 +17,7 @@ import {
   profileDataSchema,
   projectSchema,
   usernameSchema,
+  type ProfileData,
   type ShareLink,
   type Status,
 } from "@/lib/profile/schema";
@@ -26,7 +27,8 @@ import { media } from "@/lib/media";
 import { MAX_IMAGE_BYTES, validateImage } from "@/lib/media/validate";
 import type { CssDiagnostic } from "@/lib/custom-css/sanitise";
 import { contentSave, cssSave, cssSwitch } from "@/lib/profile/save";
-import { applyArrangement, makeLook } from "@/lib/profile/looks";
+import { choosePart, parsePartChoice } from "@/lib/profile/library";
+import { applyArrangement, canFill, chosenLook, makeLook, parseChoice, RECIPES } from "@/lib/profile/looks";
 import { designReset, parseDesign, parseSiteLook, themeSwitch, type SiteLook } from "@/lib/profile/site-look";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { store } from "@/lib/store";
@@ -403,6 +405,54 @@ export async function resetDesign(): Promise<ActionResult<SiteLook & { previous:
   const look = designReset(profile.template);
   await storeLook(user.id, profile, look);
   return ok({ ...look, previous: { template: profile.template, design: profile.data.design } });
+}
+
+/** Everything about how a site looks and is arranged. What the library sets, and what its Undo puts back. */
+export type StoredSite = { look: SiteLook; site: ProfileData["site"] };
+export type SiteChange = StoredSite & { previous: StoredSite };
+
+/** Stores a look and page together. Pictures the change drops are kept aside for a day, as any save does. */
+async function storeSite(next: (now: StoredSite, data: ProfileData) => StoredSite | string) {
+  const { user, profile } = await ownProfile();
+  const previous = { look: { template: profile.template, design: profile.data.design }, site: profile.data.site };
+  const change = next(previous, profile.data);
+  if (typeof change === "string") return fail(change);
+  const { data, expired } = contentSave(profile.data, { ...profile.data, site: change.site }, user.id);
+  await store.updateProfile(user.id, {
+    template: change.look.template,
+    data: { ...data, design: change.look.design },
+  });
+  updateTag(profileTag(profile.username));
+  await media.remove(expired).catch(() => undefined);
+  return ok({ ...change, previous });
+}
+
+/** Library: puts a finished look on the owner's site. It is made here from their own profile, as its preview was. */
+export async function applyLook(input: unknown): Promise<ActionResult<SiteChange>> {
+  const { user } = await ownProfile();
+  const choice = parseChoice(input);
+  if (!choice) return fail("That look isn't in the library any more. Reload the page.");
+  return storeSite((now, data) => {
+    if (!canFill(data, choice.recipe)) return `This look needs ${RECIPES[choice.recipe]!.needs}.`;
+    const { look, arrangement } = chosenLook(data, user.id, choice);
+    return { look, site: applyArrangement(now.site, arrangement) };
+  });
+}
+
+/** Library: gives one part of the page another design, and shows the section if it was hidden. */
+export async function applyPartDesign(input: unknown): Promise<ActionResult<SiteChange>> {
+  const choice = parsePartChoice(input);
+  if (!choice) return fail("That design isn't in the library any more. Reload the page.");
+  return storeSite((now) => ({ ...now, site: choosePart(now.site, choice) }));
+}
+
+/** Undo for the library: puts back the look and page the owner just had. */
+export async function restoreSite(input: unknown): Promise<ActionResult<SiteChange>> {
+  const { look, site } = (input ?? {}) as Partial<Record<keyof StoredSite, unknown>>;
+  const parsed = profileDataSchema.safeParse({ site });
+  const parsedLook = parseSiteLook(look);
+  if (!parsed.success || !parsedLook) return fail("That can't be put back.");
+  return storeSite(() => ({ look: parsedLook, site: parsed.data.site }));
 }
 
 /** Undo for a theme switch or reset: puts a look the owner just had back. */
