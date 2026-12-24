@@ -1,6 +1,7 @@
 import { SECTION_KEYS, designSchema, type ProfileData, type SectionKey, type SectionLayout } from "./schema";
 import type { FontPairingKey, HeadingWeight, TemplateKey } from "./schema";
 import type { SiteLook } from "./site-look";
+import { STYLE_OPTIONS } from "./site-options";
 import type { FooterLayout, HeaderLayout, HeroLayout, HeroSurface, SectionStyle } from "./site-options";
 
 /**
@@ -30,10 +31,14 @@ export const PALETTES = {
   plum: { bg: "#241a2e", ink: "#efe9f3", accent: "#c9a7ea" },
   cobalt: { bg: "#14349c", ink: "#ffffff", accent: "#ffd84d" },
 } as const satisfies Record<string, Colors>;
-type PaletteKey = keyof typeof PALETTES;
+export type PaletteKey = keyof typeof PALETTES;
 
 type Recipe = {
   name: string;
+  /** One line for the library. */
+  blurb: string;
+  /** What `fits` asks for, in the owner's words: "It needs …". */
+  needs?: string;
   /** What the owner's profile needs before this look has anything to show. */
   fits?: (facts: Facts) => boolean;
   template: TemplateKey;
@@ -55,6 +60,7 @@ type Facts = { photo: boolean; pictures: number };
 export const RECIPES: Record<string, Recipe> = {
   broadsheet: {
     name: "Broadsheet",
+    blurb: "Quiet and typographic, with headings set in the margin.",
     template: "minimal",
     palettes: ["white", "chalk", "stone", "steel"],
     fonts: [undefined, "newsreader-inter", "fraunces"],
@@ -82,6 +88,7 @@ export const RECIPES: Record<string, Recipe> = {
   },
   poster: {
     name: "Poster",
+    blurb: "Your name as large as the page allows, over bold colour.",
     template: "studio",
     palettes: ["forest", "cobalt", "oxblood", "butter", "white"],
     fonts: [undefined, "archivo", "space-grotesk"],
@@ -108,6 +115,8 @@ export const RECIPES: Record<string, Recipe> = {
   },
   gallery: {
     name: "Gallery",
+    blurb: "Pictures first, edge to edge. Words stay out of the way.",
+    needs: "a picture on one of your projects",
     fits: (f) => f.pictures >= 1,
     template: "studio",
     palettes: ["ink", "white", "plum", "stone"],
@@ -140,6 +149,7 @@ export const RECIPES: Record<string, Recipe> = {
   },
   dossier: {
     name: "Dossier",
+    blurb: "Dense and factual, like a well-kept file.",
     template: "ledger",
     palettes: ["white", "steel", "chalk", "navy"],
     fonts: [undefined, "plex-mono", "barlow-condensed"],
@@ -167,6 +177,7 @@ export const RECIPES: Record<string, Recipe> = {
   },
   callingCard: {
     name: "Calling card",
+    blurb: "Your business card opens the page. Readers can turn it over.",
     template: "minimal",
     palettes: ["steel", "sage", "navy", "oxblood", "stone"],
     fonts: ["fraunces", "newsreader-inter", "archivo"],
@@ -190,6 +201,7 @@ export const RECIPES: Record<string, Recipe> = {
   },
   blocks: {
     name: "Blocks",
+    blurb: "Solid bands of colour, one to a section.",
     template: "ledger",
     palettes: ["white", "butter", "cobalt", "sage", "forest"],
     fonts: ["archivo", "barlow-condensed", "space-grotesk"],
@@ -225,6 +237,7 @@ export const RECIPES: Record<string, Recipe> = {
   },
   workshop: {
     name: "Workshop",
+    blurb: "Compact and technical, with an index across the top.",
     template: "ledger",
     palettes: ["ink", "chalk", "plum", "butter"],
     fonts: ["plex-mono", "space-grotesk", "barlow-condensed"],
@@ -251,6 +264,8 @@ export const RECIPES: Record<string, Recipe> = {
   },
   portrait: {
     name: "Portrait",
+    blurb: "A photo of you beside your introduction.",
+    needs: "a photo of you in your introduction",
     fits: (f) => f.photo,
     template: "minimal",
     palettes: ["white", "sage", "ink", "oxblood", "steel"],
@@ -334,15 +349,84 @@ export type MadeLook = { recipe: string; name: string; look: SiteLook; arrangeme
  * layout prints no pictures, so it is only for owners who have none: a look never hides work it could show.
  */
 export function makeLook(data: ProfileData, seed: string, not?: string): MadeLook {
+  const facts = factsOf(data);
+  const next = numbers(seed);
+  const pick: Pick1 = (list) => list[Math.floor(next() * list.length)]!;
+  const key = pick(Object.keys(RECIPES).filter((k) => k !== not && (RECIPES[k]!.fits?.(facts) ?? true)));
+  return dress(data, key, pick);
+}
+
+/** One look in the library: a recipe, which of its versions, and the colours it is in. */
+export type LookChoice = { recipe: string; version: number; palette: PaletteKey };
+export const LOOK_VERSIONS = 12;
+
+/** The version of a recipe an owner is shown first. It differs between owners, so the library doesn't make twins. */
+export function firstChoice(owner: string, recipe: string): LookChoice {
+  const { palettes } = RECIPES[recipe]!;
+  return { recipe, version: 0, palette: palettes[Math.floor(numbers(`${owner}:${recipe}`)() * palettes.length)]! };
+}
+
+/** Whether the owner's content can fill a recipe, like a portrait that needs a photo. */
+export const canFill = (data: ProfileData, recipe: string) => RECIPES[recipe]?.fits?.(factsOf(data)) ?? true;
+
+/** Reads a choice sent by the browser. Null for a recipe, version or colours that don't go together. */
+export function parseChoice(input: unknown): LookChoice | null {
+  const { recipe, version, palette } = (input ?? {}) as Partial<Record<keyof LookChoice, unknown>>;
+  if (typeof recipe !== "string" || !Object.hasOwn(RECIPES, recipe)) return null;
+  if (!Number.isInteger(version) || (version as number) < 0 || (version as number) >= LOOK_VERSIONS) return null;
+  if (!(RECIPES[recipe]!.palettes as unknown[]).includes(palette)) return null;
+  return { recipe, version: version as number, palette: palette as PaletteKey };
+}
+
+/**
+ * The look for a choice. Each version moves every option on by one, so the next version always looks
+ * different, and where the options start depends on the owner.
+ */
+export function chosenLook(data: ProfileData, owner: string, { recipe, version, palette }: LookChoice): MadeLook {
+  const next = numbers(`${owner}:${recipe}:options`);
+  const made = dress(data, recipe, (list) => list[(Math.floor(next() * list.length) + version) % list.length]!);
+  return {
+    ...made,
+    look: { ...made.look, design: { ...made.look.design, colors: { ...PALETTES[palette] } } },
+  };
+}
+
+/** The library choice a site is wearing now, or null once the owner has changed anything about it. */
+export function choiceInUse(data: ProfileData, owner: string, look: SiteLook): LookChoice | null {
+  const flat = ({ look, arrangement: { sections, ...rest } }: Pick<MadeLook, "look" | "arrangement">) =>
+    JSON.stringify([
+      look.template,
+      designSchema.parse(look.design),
+      rest.header.layout,
+      rest.footer.layout,
+      rest.hero.layout,
+      rest.hero.surface,
+      rest.hero.space,
+      SECTION_KEYS.map((k) => [sections[k].layout, ...STYLE_OPTIONS.map((o) => sections[k][o])]),
+    ]);
+  const now = flat({ look, arrangement: arrangementOf(data.site) });
+  for (const recipe of Object.keys(RECIPES))
+    for (const palette of RECIPES[recipe]!.palettes)
+      for (let version = 0; version < LOOK_VERSIONS; version++) {
+        const choice = { recipe, version, palette };
+        if (flat(chosenLook(data, owner, choice)) === now) return choice;
+      }
+  return null;
+}
+
+type Pick1 = <T>(list: readonly T[]) => T;
+
+function factsOf(data: ProfileData): Facts {
   const projects = data.projects.filter((p) => !p.confidential);
-  const facts: Facts = {
+  return {
     photo: Boolean(data.site.hero.image),
     pictures: projects.filter((p) => p.imageKey || (p.kind === "site" && p.shotKey)).length,
   };
-  const next = numbers(seed);
-  const pick = <T>(list: readonly T[]) => list[Math.floor(next() * list.length)]!;
+}
 
-  const key = pick(Object.keys(RECIPES).filter((k) => k !== not && (RECIPES[k]!.fits?.(facts) ?? true)));
+/** Fills a recipe in: `pick` settles each of its options, in a fixed order so a seed keeps giving the same look. */
+function dress(data: ProfileData, key: string, pick: Pick1): MadeLook {
+  const facts = factsOf(data);
   const r = RECIPES[key]!;
   const hero = pick(r.hero.filter((h) => h.layout !== "strip" || facts.pictures >= 2));
   const current = arrangementOf(data.site).sections;

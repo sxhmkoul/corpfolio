@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { contrast } from "@/lib/card-look";
-import { applyArrangement, arrangementOf, makeLook, PALETTES, RECIPES } from "./looks";
+import {
+  applyArrangement,
+  arrangementOf,
+  canFill,
+  choiceInUse,
+  chosenLook,
+  firstChoice,
+  LOOK_VERSIONS,
+  makeLook,
+  PALETTES,
+  parseChoice,
+  RECIPES,
+} from "./looks";
 import { sampleProfile } from "./sample";
 import { profileDataSchema, SECTION_LAYOUTS, type ProfileData } from "./schema";
 import { parseSiteLook } from "./site-look";
@@ -103,5 +115,74 @@ describe("applyArrangement", () => {
     expect(applyArrangement(tried, before)).toEqual(site);
     tried.sections[0]!.title = "Typed since";
     expect(applyArrangement(tried, before).sections[0]!.title).toBe("Typed since");
+  });
+});
+
+describe("the library's looks", () => {
+  const recipes = Object.keys(RECIPES);
+  const versions = Array.from({ length: LOOK_VERSIONS }, (_, version) => version);
+  const bare = (x: ReturnType<typeof chosenLook>) => JSON.stringify([x.look, x.arrangement]);
+
+  it.each(recipes)("%s: each version differs from the next, and can be stored", (recipe) => {
+    const first = firstChoice("ananya", recipe);
+    const made = versions.map((version) => chosenLook(pictured(3), "ananya", { ...first, version }));
+    made.forEach((m, i) => {
+      if (i > 0) expect(bare(m)).not.toBe(bare(made[i - 1]!));
+      expect(parseSiteLook(m.look)).toEqual(m.look);
+      const site = applyArrangement(sampleProfile.site, m.arrangement);
+      expect(profileDataSchema.parse({ site }).site).toEqual(site);
+    });
+  });
+
+  it("changes only the colours when another palette is picked", () => {
+    for (const recipe of recipes) {
+      const [a, b] = RECIPES[recipe]!.palettes.map((palette) =>
+        chosenLook(pictured(3), "ananya", { recipe, version: 2, palette }),
+      );
+      expect(b!.arrangement).toEqual(a!.arrangement);
+      expect({ ...b!.look.design, colors: a!.look.design.colors }).toEqual(a!.look.design);
+      expect(b!.look.design.colors).not.toEqual(a!.look.design.colors);
+    }
+  });
+
+  it("opens each recipe differently for different owners", () => {
+    for (const recipe of recipes) {
+      const opened = seeds.slice(0, 60).map((o) => bare(chosenLook(pictured(3), o, firstChoice(o, recipe))));
+      expect(new Set(opened).size, recipe).toBeGreaterThan(10);
+    }
+  });
+
+  it("knows which look a site is wearing until the owner changes something", () => {
+    const data = pictured(3);
+    for (const recipe of recipes) {
+      const choice = { ...firstChoice("ananya", recipe), version: 1 };
+      const { look, arrangement } = chosenLook(data, "ananya", choice);
+      const wearing = { ...data, design: look.design, site: applyArrangement(data.site, arrangement) };
+      const found = choiceInUse(wearing, "ananya", look)!;
+      expect(bare(chosenLook(data, "ananya", found))).toBe(bare(chosenLook(data, "ananya", choice)));
+      wearing.site.sections[0]!.width = wearing.site.sections[0]!.width === "narrow" ? "wide" : "narrow";
+      expect(choiceInUse(wearing, "ananya", look)).toBeNull();
+    }
+  });
+
+  it("holds back looks the owner's content can't fill", () => {
+    expect(canFill(pictured(0), "gallery")).toBe(false);
+    expect(canFill(pictured(1), "gallery")).toBe(true);
+    expect(canFill(pictured(3), "portrait")).toBe(false);
+    for (const [key, r] of Object.entries(RECIPES)) expect(Boolean(r.fits), key).toBe(Boolean(r.needs));
+  });
+
+  it("refuses a choice that isn't in the library", () => {
+    const good = firstChoice("ananya", "poster");
+    expect(parseChoice({ ...good, extra: 1 })).toEqual(good);
+    for (const bad of [
+      null,
+      { ...good, recipe: "constructor" },
+      { ...good, version: LOOK_VERSIONS },
+      { ...good, version: 0.5 },
+      { ...good, version: "1" },
+      { ...good, palette: "nope" },
+    ])
+      expect(parseChoice(bad)).toBeNull();
   });
 });
