@@ -32,9 +32,15 @@ export const SECTION_KEYS = [
   "writing",
   "education",
   "certifications",
+  "gallery",
+  "compare",
+  "booking",
   "contact",
 ] as const;
 export type SectionKey = (typeof SECTION_KEYS)[number];
+
+/** Sections that do something beyond text. They are sections in every way; the editor only lists them apart. */
+export const WIDGET_KEYS = ["gallery", "compare", "booking"] as const satisfies readonly SectionKey[];
 
 /** The sections that existed before the site model; stored view lists only ever name these. */
 const LEGACY_SECTION_KEYS = [
@@ -60,6 +66,9 @@ export const SECTION_LABELS: Record<SectionKey, string> = {
   writing: "Writing and talks",
   education: "Education",
   certifications: "Certifications",
+  gallery: "Gallery",
+  compare: "Before and after",
+  booking: "Booking link",
   contact: "Contact",
 };
 
@@ -74,6 +83,9 @@ export const SECTION_LAYOUTS = {
   writing: ["cards", "list"],
   education: ["list", "compact"],
   certifications: ["list", "compact"],
+  gallery: ["grid", "mosaic", "rail"],
+  compare: ["slider", "side"],
+  booking: ["banner", "details"],
   contact: ["card", "simple"],
 } as const satisfies Record<SectionKey, readonly [string, ...string[]]>;
 export type SectionLayout<K extends SectionKey = SectionKey> = (typeof SECTION_LAYOUTS)[K][number];
@@ -98,6 +110,11 @@ export const LAYOUT_LABELS: Record<string, string> = {
   rail: "Sideways row",
   roles: "Side by side",
   companies: "Large companies",
+  mosaic: "Mosaic",
+  slider: "Slider",
+  side: "Two pictures",
+  banner: "Large invitation",
+  details: "With details",
 };
 
 export const VIEW_KEYS = ["recruiter", "client"] as const;
@@ -244,6 +261,43 @@ export const certificationSchema = z.object({
   issuer: text(120),
   year: text(10),
 });
+
+/** A stored picture's size, so the page can hold its place while it loads. 0 when it isn't known. */
+const pixels = z.number().int().min(0).max(20_000).default(0).catch(0);
+
+export const GALLERY_MAX = 24;
+export const gallerySchema = z.object({
+  id,
+  imageKey: mediaKey,
+  caption: text(160),
+  width: pixels,
+  height: pixels,
+});
+
+export const comparisonSchema = z.object({
+  id,
+  title: text(100),
+  note: text(400),
+  beforeKey: mediaKey,
+  afterKey: mediaKey,
+  beforeLabel: text(24),
+  afterLabel: text(24),
+  /** The size of the "after" picture; both are shown in its shape. */
+  width: pixels,
+  height: pixels,
+});
+
+/** A link to the owner's own booking page, such as Cal.com or Calendly. Always a link, never their code. */
+export const bookingSchema = z
+  .object({
+    url: text(500),
+    button: text(40),
+    intro: text(200),
+    length: text(40),
+    place: text(60),
+    hours: text(100),
+  })
+  .prefault({});
 
 /**
  * A view hides some sections of the one site; it never reorders them.
@@ -495,6 +549,9 @@ const profileDataObject = z.object({
   education: z.array(educationSchema).max(8).default([]),
   certifications: z.array(certificationSchema).max(12).default([]),
   writing: z.array(writingSchema).max(12).default([]),
+  gallery: z.array(gallerySchema).max(GALLERY_MAX).default([]),
+  compare: z.array(comparisonSchema).max(6).default([]),
+  booking: bookingSchema,
   card: cardStyleSchema,
   site: siteSchema,
   design: designSchema,
@@ -536,6 +593,9 @@ export type Highlight = z.infer<typeof highlightSchema>;
 export type Education = z.infer<typeof educationSchema>;
 export type Certification = z.infer<typeof certificationSchema>;
 export type Writing = z.infer<typeof writingSchema>;
+export type GalleryImage = z.infer<typeof gallerySchema>;
+export type Comparison = z.infer<typeof comparisonSchema>;
+export type Booking = z.infer<typeof bookingSchema>;
 
 export function emptyProfileData(): ProfileData {
   return profileDataSchema.parse({});

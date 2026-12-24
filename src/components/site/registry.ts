@@ -1,6 +1,9 @@
 import type { SectionKey } from "@/lib/profile/schema";
+import { Booking } from "./sections/booking";
+import { Compare } from "./sections/compare";
 import { Contact } from "./sections/contact";
 import { Experience } from "./sections/experience";
+import { Gallery } from "./sections/gallery";
 import { Highlights } from "./sections/highlights";
 import { Projects } from "./sections/projects";
 import { Certifications, Education } from "./sections/records";
@@ -21,5 +24,8 @@ export const SECTIONS: Record<SectionKey, (props: SectionProps) => React.ReactNo
   writing: Writing,
   education: Education,
   certifications: Certifications,
+  gallery: Gallery,
+  compare: Compare,
+  booking: Booking,
   contact: Contact,
 };

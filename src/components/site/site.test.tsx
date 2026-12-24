@@ -36,6 +36,27 @@ const ctx = (data: ProfileData, opts: { view?: "recruiter" | "client"; showConfi
 const render = (data: ProfileData, theme: TemplateKey = "minimal", opts = {}) =>
   renderToStaticMarkup(<Site theme={theme} {...ctx(data, opts)} />);
 
+/** The sample with something in every widget. */
+const stocked = profileDataSchema.parse({
+  ...sampleProfile,
+  gallery: [
+    { id: "g1", imageKey: "u/gallery00.png", caption: "Launch day", width: 1600, height: 900 },
+    { id: "g2", imageKey: "u/gallery01.png", width: 800, height: 1200 },
+    { id: "g3", caption: "Never uploaded" },
+  ],
+  compare: [
+    {
+      id: "c1",
+      title: "Checkout",
+      note: "Four steps became one.",
+      beforeKey: "u/before000.png",
+      afterKey: "u/after0000.png",
+    },
+    { id: "c2", title: "Half done", beforeKey: "u/before001.png" },
+  ],
+  booking: { url: "cal.com/ananya", length: "30 minutes", place: "Google Meet" },
+});
+
 /** The same data with exactly these sections shown, in this order, with optional layouts. */
 function withSite(data: ProfileData, shown: [string, string?][]): ProfileData {
   const keys = shown.map(([k]) => k);
@@ -135,7 +156,7 @@ describe("Site", () => {
   it("renders every section in every layout without failing", () => {
     for (const key of SECTION_KEYS) {
       for (const layout of SECTION_LAYOUTS[key]) {
-        const html = render(withSite(sampleProfile, [[key, layout]]), "studio", { showConfidential: true });
+        const html = render(withSite(stocked, [[key, layout]]), "studio", { showConfidential: true });
         expect(html, `${key} ${layout}`).toContain(`data-layout="${layout}"`);
       }
     }
@@ -225,6 +246,54 @@ describe("site design", () => {
         render(design(withSite(sampleProfile, [["contact", "card"]]), { sections: [{ key: "contact", surface }] })),
       )![1];
     expect(caption("invert")).not.toBe(caption("plain"));
+  });
+});
+
+describe("widgets", () => {
+  it.each(SECTION_LAYOUTS.gallery)("links each %s gallery picture to its full file, with its caption", (layout) => {
+    const html = render(withSite(stocked, [["gallery", layout]]));
+    expect(html).toContain('href="/media/u/gallery00.png"');
+    expect(html).toContain('aria-label="Open picture 1 of 2: Launch day"');
+    expect(html).toContain('aria-label="Open picture 2 of 2"');
+    expect(html).not.toContain("Never uploaded");
+  });
+
+  it("shows only the before-and-after pairs that have both pictures", () => {
+    for (const layout of SECTION_LAYOUTS.compare) {
+      const html = render(withSite(stocked, [["compare", layout]]));
+      expect(html).toContain('alt="Before: Checkout"');
+      expect(html).toContain('alt="After: Checkout"');
+      expect(html).not.toContain("Half done");
+    }
+  });
+
+  it("gives the before-and-after slider a keyboard control, starting with half of each showing", () => {
+    const html = render(withSite(stocked, [["compare", "slider"]]));
+    expect(html).toMatch(/<input[^>]*type="range"[^>]*aria-label="Compare Before and After: Checkout"/);
+    expect(html).toContain("inset(0 50% 0 0)");
+  });
+
+  it("sends readers to the owner's booking page and says where that is", () => {
+    for (const layout of SECTION_LAYOUTS.booking) {
+      const html = render(withSite(stocked, [["booking", layout]]));
+      expect(html).toContain('href="https://cal.com/ananya"');
+      expect(html).toContain("Opens cal.com");
+      expect(html).toContain("30 minutes");
+    }
+  });
+
+  it.each(["javascript:alert(1)", "data:text/html,x", "not a link", "calendly", ""])(
+    "keeps the booking section off the page for %j",
+    (url) => {
+      const html = render(withSite(profileDataSchema.parse({ ...stocked, booking: { url } }), [["booking"]]));
+      expect(sectionOrder(html)).toEqual([]);
+      expect(html).not.toContain("javascript:");
+    },
+  );
+
+  it("leaves a widget with nothing in it off the page", () => {
+    const html = render(withSite(sampleProfile, [["gallery"], ["compare"], ["booking"], ["contact"]]));
+    expect(sectionOrder(html)).toEqual(["contact"]);
   });
 });
 

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { emptyProfileData, profileDataSchema, SECTION_KEYS, SECTION_LAYOUTS, usernameSchema } from "./schema";
+import {
+  emptyProfileData,
+  profileDataSchema,
+  SECTION_KEYS,
+  SECTION_LAYOUTS,
+  usernameSchema,
+  WIDGET_KEYS,
+} from "./schema";
 
 describe("usernameSchema", () => {
   it.each(["ananya", "a-rao", "rao99", "abc"])("accepts %s", (u) => {
@@ -157,6 +164,12 @@ describe("site model", () => {
       enter: "none",
       title: "",
     });
+  });
+
+  it("adds the widgets to an older site switched off, so nothing on it changes", () => {
+    const d = profileDataSchema.parse({ site: { sections: [{ key: "projects" }, { key: "contact" }] } });
+    for (const key of WIDGET_KEYS) expect(d.site.sections.find((s) => s.key === key)?.hidden).toBe(true);
+    expect(d).toMatchObject({ gallery: [], compare: [], booking: { url: "" } });
   });
 
   it("completes a partial section list so every section appears exactly once", () => {

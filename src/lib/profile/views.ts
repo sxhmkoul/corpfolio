@@ -1,3 +1,4 @@
+import { bookingUrl } from "./format";
 import type { ProfileData, SectionKey, ViewKey } from "./schema";
 
 /**
@@ -43,6 +44,12 @@ export function hasContent(data: ProfileData, key: SectionKey): boolean {
       return data.skills.length > 0;
     case "contact":
       return Boolean(data.basics.name || data.basics.email);
+    case "gallery":
+      return data.gallery.some((g) => g.imageKey);
+    case "compare":
+      return data.compare.some((c) => c.beforeKey && c.afterKey);
+    case "booking":
+      return bookingUrl(data.booking.url) !== null;
     default:
       return data[key].length > 0;
   }

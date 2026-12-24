@@ -69,6 +69,14 @@ describe("media keys", () => {
     writing: [{ id: "w1", imageKey: "u/eeeeeeeeee.png" }],
   });
 
+  it("counts gallery and before-and-after pictures as in use", () => {
+    const widgets = profileDataSchema.parse({
+      gallery: [{ id: "g", imageKey: "u/gallery000.png" }],
+      compare: [{ id: "c", beforeKey: "u/before0000.png", afterKey: "u/after00000.png" }],
+    });
+    expect(mediaKeysIn(widgets).sort()).toEqual(["u/after00000.png", "u/before0000.png", "u/gallery000.png"]);
+  });
+
   it("finds every stored image a profile uses", () => {
     expect(mediaKeysIn(withMedia).sort()).toEqual([
       "u/aaaaaaaaaa.png",
