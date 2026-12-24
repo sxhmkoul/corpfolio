@@ -220,9 +220,8 @@ test("the owner reshapes their site from the editor", async ({ page, request }) 
   const panel = page.locator("#group-site");
   await expect(panel.getByRole("button", { name: "Move Projects and case studies up" })).toBeDisabled();
 
-  // Covers F3: add a section, move it up past Experience, hide Experience.
+  // Covers F3: add a section, which lands above Contact; move it up past Experience, hide Experience.
   await panel.getByRole("button", { name: "Skills and tools" }).click();
-  await panel.getByRole("button", { name: "Move Skills and tools up" }).click();
   await panel.getByRole("button", { name: "Move Skills and tools up" }).focus();
   await page.keyboard.press("Enter");
   await panel.getByRole("button", { name: "Hide Experience" }).click();
@@ -266,6 +265,9 @@ test("the owner changes their theme and writes their own CSS", async ({ page, re
 
   await page.goto("/app/profile");
   await page.locator("#group-site > summary").click();
+
+  // The card checks below need the card on the page; the automatic look may have picked the layout without it.
+  await panel.getByLabel("Layout for Contact").selectOption("card");
 
   // Colours, font and corners reach the public site as the variables the theme resolves to.
   await setColor("Background", "#123456");
@@ -594,6 +596,68 @@ test("the owner designs each part of the page, and tries another look and back",
   await expect(reader.locator("#contact")).toBeAttached();
   await reader.waitForTimeout(300);
   await expect(reader.locator("[data-motion]")).toHaveCount(0);
+  await visitor.close();
+});
+
+test("the owner adds a gallery, a before-and-after and a booking link", async ({ page, request, browser }) => {
+  const site = async () => (await request.get(`/${username}?css=off`)).text();
+  const file = (name: string) => ({ name, mimeType: "image/png", buffer: PNG });
+  await page.goto("/app/profile");
+  await page.locator("#group-site > summary").click();
+  const panel = page.locator("#group-site");
+  await panel.getByRole("button", { name: "Gallery", exact: true }).click();
+
+  // An empty widget says so and leads to its fields; several pictures go in at once.
+  await panel.getByRole("button", { name: "Fill in Gallery" }).click();
+  const gallery = page.locator("#group-gallery");
+  await gallery.locator("input[type=file]").setInputFiles([file("one.png"), file("two.png")]);
+  await expect(gallery.getByLabel("Caption")).toHaveCount(2);
+  await gallery.getByLabel("Caption").first().fill("Launch day");
+
+  // A widget filled in first can be put on the site from its own fields.
+  await page.locator("#group-compare > summary").click();
+  const compare = page.locator("#group-compare");
+  await compare.getByRole("button", { name: "Add a before and after" }).click();
+  await compare.getByLabel("Title").fill("Checkout");
+  await compare.locator("input[type=file]").nth(0).setInputFiles(file("before.png"));
+  await expect(compare.locator("img")).toHaveCount(1);
+  await compare.locator("input[type=file]").nth(1).setInputFiles(file("after.png"));
+  await expect(compare.locator("img")).toHaveCount(2);
+  await compare.getByRole("button", { name: "Add it to your site" }).click();
+  await expect(compare.getByRole("button", { name: "Add it to your site" })).toHaveCount(0);
+
+  await page.locator("#group-booking > summary").click();
+  const booking = page.locator("#group-booking");
+  await booking.getByRole("button", { name: "Add it to your site" }).click();
+  await booking.getByLabel("Booking address").fill("calendly");
+  await expect(booking.getByRole("alert")).toContainText("full web address");
+  await booking.getByLabel("Booking address").fill("cal.com/example");
+  await expect(booking.getByRole("alert")).toHaveCount(0);
+
+  await expect
+    .poll(async () => (await site()).includes('href="https://cal.com/example"'), { timeout: 10_000 })
+    .toBe(true);
+  await expect.poll(async () => (await site()).includes("Launch day")).toBe(true);
+  expect(sectionOrder(await site()).slice(-4)).toEqual(["gallery", "compare", "booking", "contact"]);
+
+  // What a reader gets: a picture viewer and a slider, both of which work from the keyboard.
+  const visitor = await browser.newContext();
+  const reader = await visitor.newPage();
+  await reader.goto(`/${username}?css=off`);
+  const first = reader.getByRole("link", { name: "Open picture 1 of 2: Launch day" });
+  await first.click();
+  const viewer = reader.getByRole("dialog", { name: "Picture viewer" });
+  await expect(viewer).toContainText("1 of 2");
+  await reader.keyboard.press("ArrowRight");
+  await expect(viewer).toContainText("2 of 2");
+  await reader.keyboard.press("Escape");
+  await expect(viewer).toHaveCount(0);
+  await expect(first).toBeFocused();
+
+  const slider = reader.getByRole("slider", { name: "Compare Before and After: Checkout" });
+  await slider.focus();
+  await reader.keyboard.press("Home");
+  await expect(slider).toHaveAttribute("aria-valuetext", "0% Before");
   await visitor.close();
 });
 

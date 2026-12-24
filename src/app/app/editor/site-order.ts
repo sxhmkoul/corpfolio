@@ -15,11 +15,12 @@ export function moveSection(sections: Sections, key: SectionKey, d: -1 | 1): Sec
   return next;
 }
 
-/** Shows a hidden section at the end of the shown ones. */
+/** Shows a hidden section at the end of the shown ones, but before Contact when that closes the page. */
 export function addSection(sections: Sections, key: SectionKey): Sections {
   const section = sections.find((s) => s.key === key);
   if (!section) return sections;
   const rest = sections.filter((s) => s.key !== key);
   const lastShown = rest.findLastIndex((s) => !s.hidden);
-  return [...rest.slice(0, lastShown + 1), { ...section, hidden: false }, ...rest.slice(lastShown + 1)];
+  const at = rest[lastShown]?.key === "contact" ? lastShown : lastShown + 1;
+  return [...rest.slice(0, at), { ...section, hidden: false }, ...rest.slice(at)];
 }

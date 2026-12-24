@@ -16,6 +16,7 @@ import {
   VIEW_LABELS,
   writingSchema,
   type ProfileData,
+  type SectionKey,
   type TemplateKey,
   type ViewKey,
 } from "@/lib/profile/schema";
@@ -36,12 +37,23 @@ import {
 
 /** The profile's top-level lists, each edited with a ListEditor. */
 type ListKey =
-  "highlights" | "experience" | "projects" | "writing" | "services" | "testimonials" | "education" | "certifications";
+  | "highlights"
+  | "experience"
+  | "projects"
+  | "writing"
+  | "services"
+  | "testimonials"
+  | "education"
+  | "certifications"
+  | "gallery"
+  | "compare";
 import { ProjectFields } from "./project-editor";
 import { SetupChecklist } from "./setup-checklist";
 import { applyArrangement, arrangementOf, makeLook, type Arrangement } from "@/lib/profile/looks";
 import type { SiteLook } from "@/lib/profile/site-look";
+import { addSection } from "./site-order";
 import { SitePanel } from "./site-panel";
+import { BookingFields, CompareFields, GalleryFields } from "./widget-editors";
 import { WritingFields } from "./writing-editor";
 import { useAutosave, type SaveState } from "./use-autosave";
 import { usePreviewChannel } from "./use-preview-channel";
@@ -67,7 +79,14 @@ export function Editor({
   const [data, setData] = useState(initial);
   const [published, setPublished] = useState(initiallyPublished);
   const [look, setLook] = useState<SiteLook>({ template, design: initial.design });
-  const { frame: previewFrame, postLook, postCss, showPart, onLoad: onPreviewLoad } = usePreviewChannel();
+  const {
+    frame: previewFrame,
+    postLook,
+    postCss,
+    showPart,
+    showOnceSaved,
+    onLoad: onPreviewLoad,
+  } = usePreviewChannel();
   // The preview follows the theme as it is on screen, without reloading.
   useEffect(() => postLook(look), [look, postLook]);
   const [previewView, setPreviewView] = useState<ViewKey>("recruiter");
@@ -103,6 +122,31 @@ export function Editor({
     showPart("header");
     return { ...made, undo: () => arrange(before), redo: () => arrange(made.arrangement) };
   };
+
+  const setWidgetList = <K extends "gallery" | "compare">(key: K) => {
+    const change = setList(key);
+    return (c: ListChange<ProfileData[K][number]>) => {
+      change(c);
+      showOnceSaved(key);
+    };
+  };
+
+  /** A widget's fields can be filled in before it is on the page; this puts it there. */
+  const addToSite = (key: SectionKey) =>
+    data.site.sections.some((s) => s.key === key && s.hidden) && (
+      <div className="flex flex-wrap items-center justify-between gap-3 border border-rule-strong px-3 py-2.5">
+        <p className="text-small">This isn&apos;t on your site yet.</p>
+        <Button
+          size="sm"
+          onClick={() => {
+            setData((d) => ({ ...d, site: { ...d.site, sections: addSection(d.site.sections, key) } }));
+            showOnceSaved(key);
+          }}
+        >
+          Add it to your site
+        </Button>
+      </div>
+    );
 
   return (
     <div className="mx-auto grid max-w-6xl gap-8 px-4 pt-6 pb-28 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -478,6 +522,39 @@ export function Editor({
                   </div>
                 </>
               )}
+            />
+          </Group>
+
+          <Group
+            id="group-gallery"
+            title="Gallery"
+            hint="Photos, screens, artwork, events. Readers can open each one full size."
+          >
+            {addToSite("gallery")}
+            <GalleryFields items={data.gallery} onChange={setWidgetList("gallery")} />
+          </Group>
+
+          <Group
+            id="group-compare"
+            title="Before and after"
+            hint="Two pictures with a line readers drag to see what you changed."
+          >
+            {addToSite("compare")}
+            <CompareFields items={data.compare} onChange={setWidgetList("compare")} />
+          </Group>
+
+          <Group
+            id="group-booking"
+            title="Booking link"
+            hint="Let recruiters and clients pick a time. It opens the booking page you already use."
+          >
+            {addToSite("booking")}
+            <BookingFields
+              b={data.booking}
+              onChange={(patch) => {
+                setData((d) => ({ ...d, booking: { ...d.booking, ...patch } }));
+                showOnceSaved("booking");
+              }}
             />
           </Group>
 

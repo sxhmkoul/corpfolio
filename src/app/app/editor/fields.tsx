@@ -193,6 +193,7 @@ export function ListEditor<T extends { id: string }>({
   makeItem,
   itemTitle,
   render,
+  adder,
 }: {
   items: T[];
   onChange: (change: ListChange<T>) => void;
@@ -201,6 +202,8 @@ export function ListEditor<T extends { id: string }>({
   makeItem: () => T;
   itemTitle: (item: T, index: number) => string;
   render: (item: T, update: ItemUpdate<T>) => ReactNode;
+  /** Replaces the add button, for items that start from something other than a blank form. */
+  adder?: ReactNode;
 }) {
   // Applied to the list as it is when the update lands, so a capture that returns after a wait
   // doesn't undo what the owner typed meanwhile.
@@ -250,14 +253,16 @@ export function ListEditor<T extends { id: string }>({
         </div>
       ))}
       {items.length < max ? (
-        <button
-          type="button"
-          onClick={() => onChange([...items, makeItem()])}
-          className="flex h-9 w-full items-center justify-center gap-2 rounded-md border border-dashed border-rule-strong text-small font-medium text-ink transition-colors hover:bg-muted"
-        >
-          <PlusIcon className="size-4" aria-hidden />
-          {addLabel}
-        </button>
+        (adder ?? (
+          <button
+            type="button"
+            onClick={() => onChange([...items, makeItem()])}
+            className="flex h-9 w-full items-center justify-center gap-2 rounded-md border border-dashed border-rule-strong text-small font-medium text-ink transition-colors hover:bg-muted"
+          >
+            <PlusIcon className="size-4" aria-hidden />
+            {addLabel}
+          </button>
+        ))
       ) : (
         <p className="text-caption text-slate">You&apos;ve reached the limit of {max}.</p>
       )}

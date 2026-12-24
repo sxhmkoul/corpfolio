@@ -7,10 +7,12 @@ import {
   LAYOUT_LABELS,
   SECTION_LABELS,
   SECTION_LAYOUTS,
+  WIDGET_KEYS,
   type ProfileData,
   type SectionKey,
   type SiteSection,
 } from "@/lib/profile/schema";
+import { hasContent } from "@/lib/profile/views";
 import { FOOTER_LAYOUTS, HEADER_LAYOUTS, STYLE_OPTIONS } from "@/lib/profile/site-options";
 import { addSection, moveSection } from "./site-order";
 import { CustomCssPanel } from "./custom-css-panel";
@@ -43,6 +45,11 @@ export function SitePanel({
   const { header, footer, sections } = data.site;
   const shown = sections.filter((s) => !s.hidden);
   const hidden = sections.filter((s) => s.hidden);
+  const isWidget = (s: SiteSection) => (WIDGET_KEYS as readonly SectionKey[]).includes(s.key);
+  const addable = [
+    { title: "Add a section", sections: hidden.filter((s) => !isWidget(s)) },
+    { title: "Add a widget", sections: hidden.filter(isWidget) },
+  ].filter((g) => g.sections.length > 0);
   const onSections = (change: (sections: SiteSection[]) => SiteSection[]) =>
     onSite((site) => ({ ...site, sections: change(site.sections) }));
   const set = (key: SectionKey, patch: Partial<SiteSection>) => {
@@ -98,6 +105,21 @@ export function SitePanel({
               <PageRow
                 key={s.key}
                 label={label}
+                note={
+                  !hasContent(data, s.key) && (
+                    <>
+                      Nothing in it yet, so readers don&apos;t see it.{" "}
+                      <button
+                        type="button"
+                        className="font-semibold text-ink underline"
+                        onClick={() => openGroup(s.key)}
+                        aria-label={`Fill in ${label}`}
+                      >
+                        Fill it in
+                      </button>
+                    </>
+                  )
+                }
                 design={
                   <SectionDesign
                     section={s}
@@ -159,11 +181,11 @@ export function SitePanel({
         </ol>
       </div>
 
-      {hidden.length > 0 && (
-        <div>
-          <h3 className="text-small font-semibold">Add a section</h3>
+      {addable.map((group) => (
+        <div key={group.title}>
+          <h3 className="text-small font-semibold">{group.title}</h3>
           <ul className="mt-3 flex flex-wrap gap-2">
-            {hidden.map((s) => (
+            {group.sections.map((s) => (
               <li key={s.key}>
                 <Button variant="outline" size="sm" onClick={() => onSections((all) => addSection(all, s.key))}>
                   <PlusIcon data-icon="inline-start" aria-hidden />
@@ -173,11 +195,21 @@ export function SitePanel({
             ))}
           </ul>
         </div>
-      )}
+      ))}
 
       <CustomCssPanel {...customCss} />
     </div>
   );
+}
+
+/** Opens the editor group that holds a section's content and brings it into view. */
+function openGroup(key: SectionKey) {
+  const home: Partial<Record<SectionKey, string>> = { certifications: "education", contact: "basics" };
+  const group = document.getElementById(`group-${home[key] ?? key}`);
+  if (!(group instanceof HTMLDetailsElement)) return;
+  group.open = true;
+  group.scrollIntoView();
+  group.querySelector("summary")?.focus({ preventScroll: true });
 }
 
 function LayoutSelect({
@@ -216,11 +248,13 @@ function LayoutSelect({
 /** One part of the page: its name, its layout, its design behind a button, and where it sits. */
 function PageRow({
   label,
+  note,
   children,
   design,
   move,
 }: {
   label: string;
+  note?: ReactNode;
   children?: ReactNode;
   design?: ReactNode;
   move?: ReactNode;
@@ -245,6 +279,7 @@ function PageRow({
         </Button>
       )}
       {move && <span className="flex">{move}</span>}
+      {note && <p className="w-full text-caption text-slate">{note}</p>}
       {design && (
         <div id={id} hidden={!open} className="w-full">
           {open && design}

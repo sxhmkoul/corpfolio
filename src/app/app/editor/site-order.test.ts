@@ -27,12 +27,16 @@ describe("moveSection", () => {
 });
 
 describe("addSection", () => {
-  it("shows a hidden section after the last shown one (F3)", () => {
+  it("shows a hidden section last, keeping Contact as the close of the page (F3)", () => {
     expect(shown(addSection(sections, "services")).slice(0, 4)).toEqual([
       "projects",
       "experience",
-      "contact",
       "services",
+      "contact",
     ]);
+  });
+  it("adds after the last section when the owner has put something below Contact", () => {
+    const moved = moveSection(sections, "contact", -1);
+    expect(shown(addSection(moved, "services"))).toEqual(["projects", "contact", "experience", "services"]);
   });
 });
