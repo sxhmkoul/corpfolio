@@ -5,20 +5,10 @@ import { createContext, useContext, useEffect, useId, useState, type ReactNode }
 import { BusinessCard } from "@/components/business-card";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { keepClaim } from "@/lib/client/claim";
+import { usernameFrom } from "@/lib/profile/username";
 import { QR_COLORS } from "@/lib/qr";
 import { cn } from "@/lib/utils";
-
-function slugify(name: string) {
-  return (
-    name
-      .toLowerCase()
-      .normalize("NFKD")
-      .replace(/[̀-ͯ]/g, "")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 30) || "your-name"
-  );
-}
 
 const HEADLINE = "Open to new roles and clients";
 
@@ -29,8 +19,12 @@ const usePerson = () => useContext(PersonContext)!;
 /** The visitor's name, typed once at the top and printed on everything the page shows them. */
 export function PersonProvider({ host, children }: { host: string; children: ReactNode }) {
   const [typed, setTyped] = useState("");
+  const type = (name: string) => {
+    setTyped(name);
+    keepClaim(name); // so signing in and choosing a link starts from it
+  };
   const [qr, setQr] = useState("");
-  const url = `${host}/${slugify(typed)}`;
+  const url = `${host}/${usernameFrom(typed) || "your-name"}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -43,7 +37,9 @@ export function PersonProvider({ host, children }: { host: string; children: Rea
   }, [url]);
 
   return (
-    <PersonContext value={{ typed, setTyped, name: typed.trim() || "Your name", url, qr }}>{children}</PersonContext>
+    <PersonContext value={{ typed, setTyped: type, name: typed.trim() || "Your name", url, qr }}>
+      {children}
+    </PersonContext>
   );
 }
 

@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
-import { isSupabaseConfigured } from "@/lib/config";
+import { displayHost, isSupabaseConfigured } from "@/lib/config";
+import { ClaimNote } from "./claim-note";
 import { LoginForm } from "./login-form";
 
 export const metadata = { title: "Sign in · Corpfolio" };
@@ -21,6 +22,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
       </Link>
       <h1 className="mt-10 text-display leading-tight font-extrabold">Sign in or create your profile</h1>
       <p className="mt-2 text-body text-slate">No password. We email you a sign-in link.</p>
+      <ClaimNote host={displayHost()} />
       <Suspense fallback={null}>
         <LoginBody searchParams={searchParams} />
       </Suspense>

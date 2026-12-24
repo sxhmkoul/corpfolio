@@ -1,8 +1,9 @@
 "use client";
 
 import { FileTextIcon, LoaderCircleIcon } from "lucide-react";
-import { useId, useState, useTransition } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { clearClaim } from "@/lib/client/claim";
 import { finishImportStep, importResume } from "../actions";
 import { SetupSteps } from "./steps";
 
@@ -14,6 +15,9 @@ export function ImportStep({ available }: { available: boolean }) {
   const [empty, setEmpty] = useState(false);
   const [importing, startImport] = useTransition();
   const [leaving, startLeave] = useTransition();
+
+  // The link is chosen, so the name kept from the landing page has done its job.
+  useEffect(clearClaim, []);
 
   const runImport = () =>
     startImport(async () => {

@@ -4,7 +4,9 @@ import { CheckIcon, LoaderCircleIcon, XIcon } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useClaim } from "@/lib/client/claim";
 import { STATUS_OPTIONS, type Status } from "@/lib/profile/schema";
+import { usernameFrom } from "@/lib/profile/username";
 import { checkUsername, claimUsername } from "./actions";
 import { SetupSteps } from "./setup/steps";
 
@@ -20,9 +22,13 @@ const STATUS_CHOICES: { value: Status; label: string; hint: string }[] = [
 
 export function Onboarding({ host }: { host: string }) {
   const [state, action, pending] = useActionState(claimUsername, null);
-  const [name, setName] = useState("");
+  // Until they type over them, the name is the one from the landing page and the link is made from the name.
+  const claim = useClaim();
+  const [typedName, setName] = useState<string | null>(null);
+  const name = typedName ?? claim;
   const [headline, setHeadline] = useState("");
-  const [username, setUsername] = useState("");
+  const [typedUsername, setUsername] = useState<string | null>(null);
+  const username = typedUsername ?? usernameFrom(name);
   const [status, setStatus] = useState<Status>("both");
   // The last answer from the server, tagged with the name it was for. While the
   // typed name has no answer yet, it is "checking"; derived, not stored.
