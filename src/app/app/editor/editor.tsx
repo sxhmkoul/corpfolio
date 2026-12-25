@@ -23,7 +23,7 @@ import {
   type TemplateKey,
   type ViewKey,
 } from "@/lib/profile/schema";
-import { onSite, showInView, visibleProfile, type OnSite } from "@/lib/profile/views";
+import { hasContent, onSite, showInView, visibleProfile, type OnSite } from "@/lib/profile/views";
 import { updateSettings } from "../actions";
 import {
   EmailField,
@@ -114,6 +114,18 @@ export function Editor({
   // The preview follows the theme as it is on screen, without reloading.
   useEffect(() => postLook(look), [look, postLook]);
   const [previewView, setPreviewView] = useState<ViewKey>("recruiter");
+  /** The section the preview puts on the page even while it is empty or not saved yet. */
+  const [section, setSection] = useState<SectionKey | null>(null);
+  const lookAt = (key: SectionKey | null) => {
+    // A section keeps its place in the preview's address only while that changes what is shown.
+    const waiting = key && (!hasContent(data, key) || data.site.sections.some((s) => s.key === key && s.hidden));
+    setSection(waiting ? key : null);
+    if (!key) return;
+    if (waiting) showOnceSaved(key);
+    // Each view leaves some sections out. Preview one that has this.
+    const having = VIEW_KEYS.find((v) => !data.views[v].hidden.includes(key));
+    if (data.views[previewView].hidden.includes(key) && having) setPreviewView(having);
+  };
   const { state: save, savedAt, retryNow } = useAutosave(data, updatedAt);
   const steps = setupSteps(data, published);
   const showChecklist = !steps.every((st) => st.done);
@@ -182,6 +194,7 @@ export function Editor({
   };
   const showOnSite = (key: SectionKey) => {
     setData((d) => ({ ...d, site: { ...d.site, sections: addSection(d.site.sections, key) } }));
+    lookAt(key);
     showOnceSaved(key);
   };
   /** Anything filled in that readers of the public page don't see says so, with the way to change it. */
@@ -744,6 +757,7 @@ export function Editor({
                 data={data}
                 onSite={(change) => setData((d) => ({ ...d, site: change(d.site) }))}
                 onShow={showPart}
+                onSection={lookAt}
                 theme={{ look, onLook: setLook, onTry: tryLook }}
                 customCss={{
                   initial: initial.customCss,
@@ -837,11 +851,11 @@ export function Editor({
             </div>
             <div className="h-[calc(100vh-9rem)] overflow-hidden rounded-xl border bg-card">
               <iframe
-                key={`${previewView}-${savedAt}`}
+                key={`${previewView}-${section}-${savedAt}`}
                 ref={previewFrame}
                 onLoad={onPreviewLoad}
                 title={`Preview of your profile, ${VIEW_LABELS[previewView].toLowerCase()}`}
-                src={`/preview?view=${previewView}&v=${encodeURIComponent(savedAt)}`}
+                src={`/preview?view=${previewView}${section ? `&section=${section}` : ""}&v=${encodeURIComponent(savedAt)}`}
                 className="h-[125%] w-[125%] origin-top-left scale-[0.8]"
               />
             </div>

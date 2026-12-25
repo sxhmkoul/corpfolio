@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { ArrowDownIcon, ArrowUpIcon, EyeOffIcon, PlusIcon, SlidersHorizontalIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,6 +34,7 @@ export function SitePanel({
   data,
   onSite,
   onShow,
+  onSection,
   theme,
   customCss,
 }: {
@@ -42,6 +43,8 @@ export function SitePanel({
   onSite: (change: (site: Site) => Site) => void;
   /** Points the preview at the part being changed; `play` also runs its movement once the change is saved. */
   onShow: (part: string, play?: boolean) => void;
+  /** Puts one section in the preview, with sample content while it is empty; null when none is selected. */
+  onSection: (key: SectionKey | null) => void;
   theme: ComponentProps<typeof ThemeEditor>;
   customCss: ComponentProps<typeof CustomCssPanel>;
 }) {
@@ -50,8 +53,10 @@ export function SitePanel({
   const row = (part: string) => ({
     selected: selected === part,
     onSelect: () => {
-      setSelected(selected === part ? null : part);
-      if (selected !== part) onShow(part);
+      const next = selected === part ? null : part;
+      setSelected(next);
+      onSection(sections.find((s) => s.key === next)?.key ?? null);
+      if (next) onShow(next);
     },
   });
   const { header, footer, sections } = data.site;
@@ -62,6 +67,22 @@ export function SitePanel({
     { title: "Add a section", sections: hidden.filter((s) => !isWidget(s)) },
     { title: "Add a widget", sections: hidden.filter(isWidget) },
   ].filter((g) => g.sections.length > 0);
+  /** Puts a section on the page and opens its row, which is where the owner carries on. */
+  const list = useRef<HTMLOListElement>(null);
+  const added = useRef<SectionKey>(undefined);
+  const add = (key: SectionKey) => {
+    added.current = key;
+    onSections((all) => addSection(all, key));
+    setSelected(key);
+    onSection(key);
+  };
+  useEffect(() => {
+    if (!added.current) return;
+    const button = list.current?.querySelector<HTMLElement>(`[data-row="${added.current}"] > button`);
+    added.current = undefined;
+    button?.focus({ preventScroll: true });
+    button?.scrollIntoView({ block: "center" });
+  });
   const onSections = (change: (sections: SiteSection[]) => SiteSection[]) =>
     onSite((site) => ({ ...site, sections: change(site.sections) }));
   const set = (key: SectionKey, patch: Partial<SiteSection>) => {
@@ -87,7 +108,7 @@ export function SitePanel({
           In the order readers see it. Choose a part to change its design or move it. Sections with nothing in them yet
           stay off your site.
         </p>
-        <ol className="mt-3 flex flex-col border border-rule bg-background">
+        <ol ref={list} className="mt-3 flex flex-col border border-rule bg-background">
           <PageRow label="Header" now={HEADER_LAYOUTS[header.layout]} {...row("header")}>
             <LayoutSelect
               label="Header"
@@ -122,13 +143,15 @@ export function SitePanel({
             return (
               <PageRow
                 key={s.key}
+                part={s.key}
                 label={label}
                 now={LAYOUT_LABELS[s.layout] ?? s.layout}
                 {...row(s.key)}
                 note={
                   !hasContent(data, s.key) && (
                     <>
-                      Nothing in it yet, so readers don&apos;t see it.{" "}
+                      Nothing in it yet, so readers don&apos;t see it.
+                      {selected === s.key && " The preview shows sample content."}{" "}
                       <button
                         type="button"
                         className="font-semibold text-ink underline"
@@ -176,7 +199,11 @@ export function SitePanel({
                       variant="outline"
                       size="sm"
                       aria-label={`Hide ${label}`}
-                      onClick={() => set(s.key, { hidden: true })}
+                      onClick={() => {
+                        set(s.key, { hidden: true });
+                        setSelected(null);
+                        onSection(null);
+                      }}
                     >
                       <EyeOffIcon data-icon="inline-start" aria-hidden />
                       Hide
@@ -213,7 +240,7 @@ export function SitePanel({
           <ul className="mt-3 flex flex-wrap gap-2">
             {group.sections.map((s) => (
               <li key={s.key}>
-                <Button variant="outline" size="sm" onClick={() => onSections((all) => addSection(all, s.key))}>
+                <Button variant="outline" size="sm" onClick={() => add(s.key)}>
                   <PlusIcon data-icon="inline-start" aria-hidden />
                   {SECTION_LABELS[s.key]}
                 </Button>
@@ -281,6 +308,7 @@ function LayoutSelect({
 
 /** One part of the page. Closed it is a name and its layout; selected, its design and where it sits. */
 function PageRow({
+  part,
   label,
   now,
   note,
@@ -290,6 +318,7 @@ function PageRow({
   selected,
   onSelect,
 }: {
+  part?: SectionKey;
   label: string;
   /** The layout it has now. */
   now: string;
@@ -302,7 +331,7 @@ function PageRow({
 }) {
   const id = useId();
   return (
-    <li className="border-b border-rule last:border-b-0">
+    <li data-row={part} className="border-b border-rule last:border-b-0">
       <button
         type="button"
         aria-expanded={selected}

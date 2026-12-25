@@ -10,7 +10,9 @@ const SCROLL_KEY = "corpfolio-preview-scroll";
 function showPart(part: string, play: boolean) {
   const el = document.querySelector<HTMLElement>(`[data-section="${part}"]`);
   if (!el) return;
-  el.scrollIntoView({ block: "start" });
+  // A section with sample content has a note above it, which has to be seen too.
+  const note = el.previousElementSibling?.matches("[data-sample-note]") ? el.previousElementSibling : null;
+  (note ?? el).scrollIntoView({ block: "start" });
   if (!play || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   el.dataset.motion = "wait";
   void el.offsetHeight; // start from the hidden state, not from where the last run ended

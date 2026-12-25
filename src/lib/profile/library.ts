@@ -158,6 +158,20 @@ export function withSample(data: ProfileData, { part, layout }: PartChoice): { d
   return layout === "strip" && seen.projects.length === 0 ? filled("projects") : own;
 }
 
+/**
+ * The owner's page with one section on it, holding sample content while it has none of its own. For the
+ * editor's preview, which shows a section the moment it is added or selected. Null for an unknown section.
+ */
+export function sectionPreview(data: ProfileData, key: unknown): { data: ProfileData; sample?: SectionKey } | null {
+  const section = data.site.sections.find((s) => s.key === key);
+  if (!section) return null;
+  const { data: shown, sample } = hasContent(data, section.key)
+    ? { data, sample: false }
+    : withSample(data, { part: section.key, layout: section.layout });
+  const sections = section.hidden ? addSection(shown.site.sections, section.key) : shown.site.sections;
+  return { data: { ...shown, site: { ...shown.site, sections } }, sample: sample ? section.key : undefined };
+}
+
 /** A profile showing one design of one part, whatever else the owner has hidden. */
 export function partPreview(data: ProfileData, choice: PartChoice): ProfileData {
   const { data: shown } = withSample(data, choice);

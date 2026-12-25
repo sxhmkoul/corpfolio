@@ -1,5 +1,6 @@
 import type { SitePart } from "@/lib/profile/library";
-import type { TemplateKey } from "@/lib/profile/schema";
+import { SECTION_LABELS, type SectionKey, type TemplateKey } from "@/lib/profile/schema";
+import { Fragment } from "react";
 import { SkipLink } from "@/components/skip-link";
 import { cn } from "@/lib/utils";
 import { sectionHeading } from "./headings";
@@ -23,6 +24,7 @@ export function Site({
   ownerCss = null,
   cssOffHref,
   only,
+  sample,
   ...rest
 }: SiteContext & {
   theme: TemplateKey;
@@ -32,6 +34,8 @@ export function Site({
   cssOffHref?: string;
   /** Draws one part of the page by itself, for the library. The header keeps the introduction under it. */
   only?: SitePart;
+  /** A section holding sample content, in the editor's preview only. It says so above the section. */
+  sample?: SectionKey;
 }) {
   const t = resolveTheme(theme, rest.profile.data.design);
   // The card's hint line takes its colour from the resolved theme, not a variable, so owner CSS can't restyle it.
@@ -82,13 +86,22 @@ export function Site({
           <main id="content" tabIndex={-1} className="outline-none">
             {(shows("hero") || only === "header") && <Hero ctx={on(site.hero.surface)} />}
             {sections.map((section, i) => (
-              <SectionFrame
-                key={section.key}
-                section={section}
-                heading={sectionHeading(rest.profile.data, section.key)}
-                before={i === 0 ? site.hero.surface : surfaceOf(sections[i - 1]!)}
-                ctx={on(surfaceOf(section))}
-              />
+              <Fragment key={section.key}>
+                {sample === section.key && (
+                  <p
+                    data-sample-note
+                    className="border-y border-(--site-ink) bg-(--site-bg) px-5 py-3 text-center text-[0.95rem]"
+                  >
+                    Sample content. Only you see this, until you fill in {SECTION_LABELS[section.key]}.
+                  </p>
+                )}
+                <SectionFrame
+                  section={section}
+                  heading={sectionHeading(rest.profile.data, section.key)}
+                  before={i === 0 ? site.hero.surface : surfaceOf(sections[i - 1]!)}
+                  ctx={on(surfaceOf(section))}
+                />
+              </Fragment>
             ))}
           </main>
           {shows("footer") && <SiteFooter ctx={ctx} layout={site.footer.layout} />}

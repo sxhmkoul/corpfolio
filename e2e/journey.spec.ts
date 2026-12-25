@@ -753,12 +753,25 @@ test("the owner adds a gallery, a before-and-after and a booking link", async ({
   const panel = page.locator("#group-site");
   await panel.getByRole("button", { name: "Gallery", exact: true }).click();
 
+  // The preview shows it straight away, marked as sample content that readers never get.
+  const preview = page.frameLocator('iframe[title^="Preview of your profile"]');
+  await expect(preview.locator('[data-section="gallery"]')).toBeInViewport();
+  await expect(preview.locator("[data-sample-note]")).toContainText("Only you see this");
+  await expect(preview.locator("[data-sample-note]")).toBeInViewport({ ratio: 0.95 });
+  await expect(panel.locator('[data-row="gallery"] > button')).toBeFocused();
+  await expect(page.getByText("All changes saved").first()).toBeVisible();
+  await expect(preview.locator('[data-section="gallery"]')).toBeInViewport();
+  expect(await site()).not.toMatch(/id="gallery"|data-sample-note/);
+
   // An empty widget says so and leads to its fields; several pictures go in at once.
   await panel.getByRole("button", { name: "Fill in Gallery" }).click();
   const gallery = page.locator("#group-gallery");
   await gallery.locator("input[type=file]").setInputFiles([file("one.png"), file("two.png")]);
   await expect(gallery.getByLabel("Caption")).toHaveCount(2);
   await gallery.getByLabel("Caption").first().fill("Launch day");
+
+  await expect(preview.getByText("Launch day")).toBeVisible({ timeout: 10_000 });
+  await expect(preview.locator("[data-sample-note]")).toHaveCount(0);
 
   // A widget filled in first can be put on the site from its own fields.
   await page.locator("#group-compare > summary").click();

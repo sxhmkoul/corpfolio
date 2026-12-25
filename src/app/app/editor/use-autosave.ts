@@ -15,10 +15,23 @@ export type SaveState =
   | { kind: "invalid"; message: string };
 
 const DEBOUNCE_MS = 1000;
+/** A choice, such as a layout or the order, is finished when it is made; only typing needs the wait. */
+const CHOICE_MS = 100;
 const BACKOFF_MS = [2_000, 5_000, 10_000, 30_000];
 
+/** True when only the design or order of the page changed, and none of its headings. */
+function isChoice(from: ProfileData, to: ProfileData) {
+  const titles = (d: ProfileData) => Object.fromEntries(d.site.sections.map((s) => [s.key, s.title]));
+  const [a, b] = [titles(from), titles(to)];
+  return (
+    from.site !== to.site &&
+    (Object.keys(to) as (keyof ProfileData)[]).every((k) => k === "site" || from[k] === to[k]) &&
+    Object.keys(b).every((k) => a[k] === b[k])
+  );
+}
+
 /**
- * Saves the profile a second after the last edit. Network failures retry with
+ * Saves the profile a second after the last edit, or at once after a choice. Network failures retry with
  * backoff and again as soon as the browser is back online; nothing typed is lost.
  */
 export function useAutosave(data: ProfileData, updatedAt: string) {
@@ -79,9 +92,10 @@ export function useAutosave(data: ProfileData, updatedAt: string) {
   useEffect(() => {
     // Unchanged on the first render, and when the owner comes back to an editor that was kept in the background.
     if (latest.current === data) return;
+    const wait = isChoice(latest.current, data) ? CHOICE_MS : DEBOUNCE_MS;
     latest.current = data;
     setState({ kind: "dirty" });
-    schedule(run, DEBOUNCE_MS);
+    schedule(run, wait);
   }, [data, run, schedule]);
 
   useEffect(() => {

@@ -7,6 +7,7 @@ import { siteUrl } from "@/lib/config";
 import { ownerCssFor, styledHref, wantsCssOff } from "@/lib/custom-css/serve";
 import { requireUser } from "@/lib/auth";
 import { VIEW_KEYS, type ViewKey } from "@/lib/profile/schema";
+import { sectionPreview } from "@/lib/profile/library";
 import { visibleProfile } from "@/lib/profile/views";
 import { store } from "@/lib/store";
 
@@ -32,13 +33,16 @@ async function Preview({ searchParams }: PageProps<"/preview">) {
   const cssOff = wantsCssOff(query);
   const view = requested && VIEW_KEYS.includes(requested) ? requested : p.defaultView;
 
-  const profile = visibleProfile(p.data, view);
+  // The section the owner is looking at in the editor, shown even before it is saved or filled in.
+  const section = sectionPreview(p.data, query.section);
+  const profile = visibleProfile(section?.data ?? p.data, view);
   return (
     <>
       <PreviewBridge />
       <Site
         theme={p.template}
         profile={profile}
+        sample={section?.sample}
         username={p.username}
         updatedAt={p.updatedAt}
         links={{ pdf: `/app/resume.pdf?view=${view}`, vcf: `/app/contact.vcf` }}
