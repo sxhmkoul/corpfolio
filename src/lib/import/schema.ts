@@ -35,8 +35,9 @@ export const extractionSchema = z.object({
 
 export type Extraction = z.infer<typeof extractionSchema>;
 
-/** The largest PDF accepted for import. */
-export const MAX_PDF_BYTES = 10 * 1024 * 1024;
+/** The largest PDF accepted for import. Vercel refuses requests over 4.5 MB before they reach the app. */
+export const MAX_PDF_BYTES = 4 * 1024 * 1024;
+export const PDF_TOO_BIG = "PDFs can be up to 4 MB.";
 
 /** Imports each owner may run in a rolling day: each one is a paid API call. */
 export const DAILY_IMPORT_LIMIT = 10;
@@ -60,7 +61,7 @@ export function importRefusal(input: {
 }): string | null {
   if (!input.available) return "Import from PDF isn't set up on this server. Fill in your details instead.";
   if (input.size === 0) return "Choose a PDF to import.";
-  if (input.size > MAX_PDF_BYTES) return "PDFs can be up to 10 MB.";
+  if (input.size > MAX_PDF_BYTES) return PDF_TOO_BIG;
   if (!input.bytes || !isPdf(input.bytes)) {
     return "That file isn't a PDF. Export your résumé or LinkedIn profile as a PDF and try again.";
   }
