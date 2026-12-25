@@ -19,13 +19,12 @@ const DEBOUNCE_MS = 1000;
 const CHOICE_MS = 100;
 const BACKOFF_MS = [2_000, 5_000, 10_000, 30_000];
 
-/** True when only the design or order of the page changed, and none of its headings. */
+/** True when only the design or order of the page, or what each view shows, changed, and none of its headings. */
 function isChoice(from: ProfileData, to: ProfileData) {
   const titles = (d: ProfileData) => Object.fromEntries(d.site.sections.map((s) => [s.key, s.title]));
   const [a, b] = [titles(from), titles(to)];
   return (
-    from.site !== to.site &&
-    (Object.keys(to) as (keyof ProfileData)[]).every((k) => k === "site" || from[k] === to[k]) &&
+    (Object.keys(to) as (keyof ProfileData)[]).every((k) => k === "site" || k === "views" || from[k] === to[k]) &&
     Object.keys(b).every((k) => a[k] === b[k])
   );
 }

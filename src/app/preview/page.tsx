@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { siteCard } from "@/components/site/card";
 import { Site } from "@/components/site/site";
+import { EditLayer } from "./edit-layer";
 import { PreviewBridge } from "./preview-bridge";
 import { siteUrl } from "@/lib/config";
 import { ownerCssFor, styledHref, wantsCssOff } from "@/lib/custom-css/serve";
@@ -33,16 +34,16 @@ async function Preview({ searchParams }: PageProps<"/preview">) {
   const cssOff = wantsCssOff(query);
   const view = requested && VIEW_KEYS.includes(requested) ? requested : p.defaultView;
 
-  // The section the owner is looking at in the editor, shown even before it is saved or filled in.
-  const section = sectionPreview(p.data, query.section);
-  const profile = visibleProfile(section?.data ?? p.data, view);
+  // Sections the owner has just added or is looking at in the editor, shown before they are saved or filled in.
+  const { data, samples } = sectionPreview(p.data, String(query.section ?? "").split(","));
+  const profile = visibleProfile(data, view);
   return (
     <>
       <PreviewBridge />
       <Site
         theme={p.template}
         profile={profile}
-        sample={section?.sample}
+        samples={samples}
         username={p.username}
         updatedAt={p.updatedAt}
         links={{ pdf: `/app/resume.pdf?view=${view}`, vcf: `/app/contact.vcf` }}
@@ -50,6 +51,7 @@ async function Preview({ searchParams }: PageProps<"/preview">) {
         ownerCss={ownerCssFor(p.data, { cssOff })}
         cssOffHref={cssOff ? styledHref("/preview", query) : undefined}
       />
+      {query.edit === "1" && <EditLayer />}
     </>
   );
 }

@@ -24,7 +24,7 @@ export function Site({
   ownerCss = null,
   cssOffHref,
   only,
-  sample,
+  samples,
   ...rest
 }: SiteContext & {
   theme: TemplateKey;
@@ -34,8 +34,8 @@ export function Site({
   cssOffHref?: string;
   /** Draws one part of the page by itself, for the library. The header keeps the introduction under it. */
   only?: SitePart;
-  /** A section holding sample content, in the editor's preview only. It says so above the section. */
-  sample?: SectionKey;
+  /** Sections holding sample content, in the editor's preview only. A note above each one says so. */
+  samples?: readonly SectionKey[];
 }) {
   const t = resolveTheme(theme, rest.profile.data.design);
   // The card's hint line takes its colour from the resolved theme, not a variable, so owner CSS can't restyle it.
@@ -87,7 +87,7 @@ export function Site({
             {(shows("hero") || only === "header") && <Hero ctx={on(site.hero.surface)} />}
             {sections.map((section, i) => (
               <Fragment key={section.key}>
-                {sample === section.key && (
+                {samples?.includes(section.key) && (
                   <p
                     data-sample-note
                     className="border-y border-(--site-ink) bg-(--site-bg) px-5 py-3 text-center text-[0.95rem]"

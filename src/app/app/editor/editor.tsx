@@ -23,7 +23,7 @@ import {
   type TemplateKey,
   type ViewKey,
 } from "@/lib/profile/schema";
-import { hasContent, onSite, showInView, visibleProfile, type OnSite } from "@/lib/profile/views";
+import { addableTo, onSite, showInView, visibleProfile, type OnSite } from "@/lib/profile/views";
 import { updateSettings } from "../actions";
 import {
   EmailField,
@@ -56,11 +56,12 @@ type ListKey =
   | "now"
   | "faq";
 import { ProjectFields } from "./project-editor";
+import { AddMenu } from "./add-menu";
 import { EDITOR_SETS, type EditorSet } from "./groups";
+import { PreviewFrame } from "./preview-frame";
 import { SetupChecklist } from "./setup-checklist";
 import { applyArrangement, arrangementOf, makeLook, type Arrangement } from "@/lib/profile/looks";
 import type { SiteLook } from "@/lib/profile/site-look";
-import { addSection } from "@/lib/profile/site-order";
 import { latestLibraryChange } from "../library/library-change";
 import { openGroup, SitePanel } from "./site-panel";
 import {
@@ -74,6 +75,7 @@ import {
 } from "./widget-editors";
 import { WritingFields } from "./writing-editor";
 import { useAutosave, type SaveState } from "./use-autosave";
+import { usePageParts } from "./use-page-parts";
 import { usePreviewChannel } from "./use-preview-channel";
 
 export function Editor({
@@ -103,29 +105,11 @@ export function Editor({
   const [data, setData] = useState(initial);
   const [published, setPublished] = useState(initiallyPublished);
   const [look, setLook] = useState<SiteLook>({ template, design: initial.design });
-  const {
-    frame: previewFrame,
-    postLook,
-    postCss,
-    showPart,
-    showOnceSaved,
-    onLoad: onPreviewLoad,
-  } = usePreviewChannel();
+  const preview = usePreviewChannel();
+  const { postLook, postCss, showPart, showOnceSaved } = preview;
+  const parts = usePageParts(data, setData, preview);
   // The preview follows the theme as it is on screen, without reloading.
   useEffect(() => postLook(look), [look, postLook]);
-  const [previewView, setPreviewView] = useState<ViewKey>("recruiter");
-  /** The section the preview puts on the page even while it is empty or not saved yet. */
-  const [section, setSection] = useState<SectionKey | null>(null);
-  const lookAt = (key: SectionKey | null) => {
-    // A section keeps its place in the preview's address only while that changes what is shown.
-    const waiting = key && (!hasContent(data, key) || data.site.sections.some((s) => s.key === key && s.hidden));
-    setSection(waiting ? key : null);
-    if (!key) return;
-    if (waiting) showOnceSaved(key);
-    // Each view leaves some sections out. Preview one that has this.
-    const having = VIEW_KEYS.find((v) => !data.views[v].hidden.includes(key));
-    if (data.views[previewView].hidden.includes(key) && having) setPreviewView(having);
-  };
   const { state: save, savedAt, retryNow } = useAutosave(data, updatedAt);
   const steps = setupSteps(data, published);
   const showChecklist = !steps.every((st) => st.done);
@@ -192,18 +176,13 @@ export function Editor({
     const state = onSite(data, key, defaultView);
     return [amount || "Empty", amount && state !== "empty" && OFF_SITE[state]].filter(Boolean).join(", ");
   };
-  const showOnSite = (key: SectionKey) => {
-    setData((d) => ({ ...d, site: { ...d.site, sections: addSection(d.site.sections, key) } }));
-    lookAt(key);
-    showOnceSaved(key);
-  };
   /** Anything filled in that readers of the public page don't see says so, with the way to change it. */
   const siteNotice = (key: SectionKey, what = "This") => {
     const hidden = data.site.sections.some((s) => s.key === key && s.hidden);
     const state = hidden ? "off" : onSite(data, key, defaultView);
     if (state === "off")
       return (
-        <Notice action="Add it to your site" onAction={() => showOnSite(key)}>
+        <Notice action="Add it to your site" onAction={() => parts.show(key)}>
           {what} isn&apos;t on your site yet.
         </Notice>
       );
@@ -757,7 +736,7 @@ export function Editor({
                 data={data}
                 onSite={(change) => setData((d) => ({ ...d, site: change(d.site) }))}
                 onShow={showPart}
-                onSection={lookAt}
+                parts={parts}
                 theme={{ look, onLook: setLook, onTry: tryLook }}
                 customCss={{
                   initial: initial.customCss,
@@ -830,7 +809,7 @@ export function Editor({
 
       <aside className="hidden min-w-0 lg:block">
         <div className="sticky top-20">
-          <Tabs value={previewView} onValueChange={(v) => setPreviewView(v as ViewKey)}>
+          <Tabs value={parts.view} onValueChange={(v) => parts.setView(v as ViewKey)}>
             <div className="flex items-center justify-between gap-3">
               <TabsList aria-label="Preview as">
                 {VIEW_KEYS.map((v) => (
@@ -840,7 +819,7 @@ export function Editor({
                 ))}
               </TabsList>
               <a
-                href={`/preview?view=${previewView}`}
+                href={`/preview?view=${parts.view}`}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 text-small font-semibold text-postbox underline"
@@ -849,17 +828,25 @@ export function Editor({
                 <ExternalLinkIcon className="size-3.5" aria-hidden />
               </a>
             </div>
-            <div className="h-[calc(100vh-9rem)] overflow-hidden rounded-xl border bg-card">
-              <iframe
-                key={`${previewView}-${section}-${savedAt}`}
-                ref={previewFrame}
-                onLoad={onPreviewLoad}
-                title={`Preview of your profile, ${VIEW_LABELS[previewView].toLowerCase()}`}
-                src={`/preview?view=${previewView}${section ? `&section=${section}` : ""}&v=${encodeURIComponent(savedAt)}`}
-                className="h-[125%] w-[125%] origin-top-left scale-[0.8]"
-              />
-            </div>
+            <p className="text-caption text-slate">
+              Click a part to change it. Point at one to add a section above or below it.
+            </p>
+            <PreviewFrame
+              box={preview.box}
+              src={`/preview?edit=1&view=${parts.view}${parts.trying && `&section=${parts.trying}`}&v=${encodeURIComponent(savedAt)}`}
+              title={`Preview of your profile, ${VIEW_LABELS[parts.view].toLowerCase()}`}
+              onLoad={preview.onLoad}
+              className="h-[calc(100vh-10.75rem)] rounded-xl border bg-card"
+            />
           </Tabs>
+          <AddMenu
+            box={preview.box}
+            open={parts.adding?.open ?? false}
+            at={parts.adding?.at}
+            options={addableTo(data, parts.view).filter((key) => !parts.trying.split(",").includes(key))}
+            onChoose={parts.addHere}
+            onClose={parts.stopAdding}
+          />
         </div>
       </aside>
 

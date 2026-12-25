@@ -1,36 +1,51 @@
 import { resolveTheme } from "@/components/site/themes";
 import { wrapOwnerCss } from "@/lib/custom-css/serve";
-import { SECTION_KEYS } from "@/lib/profile/schema";
+import type { SitePart } from "@/lib/profile/library";
+import { SECTION_KEYS, type SectionKey } from "@/lib/profile/schema";
 import { parseSiteLook } from "@/lib/profile/site-look";
 
+/** Scroll to a part of the page. `play` also runs that section's movement; `mark` outlines it for a moment. */
+type Show = { kind: "show"; part: SitePart; play: boolean; mark: boolean };
+/** The shown sections from top to bottom, for the page to follow before the save has reloaded it. */
+type Order = { kind: "order"; keys: SectionKey[] };
+
 export type PreviewMessage =
-  | { kind: "look"; template: unknown; design: unknown }
-  | { kind: "css"; css: string | null }
-  /** Scroll to a part of the page; `play` also runs that section's movement. */
-  | { kind: "show"; part: string; play: boolean };
+  { kind: "look"; template: unknown; design: unknown } | { kind: "css"; css: string | null } | Show | Order;
 
 export type PreviewUpdate =
-  | { kind: "look"; theme: string; vars: Record<string, string> }
-  | { kind: "css"; css: string | null }
-  | { kind: "show"; part: string; play: boolean };
+  { kind: "look"; theme: string; vars: Record<string, string> } | { kind: "css"; css: string | null } | Show | Order;
 
-const PARTS: readonly unknown[] = ["header", "hero", ...SECTION_KEYS, "footer"];
+export type Box = { left: number; top: number; width: number; height: number };
 
-export const PREVIEW_READY = { kind: "ready" } as const;
+/** What the preview tells the editor. */
+export type PreviewReply =
+  /** Its listener is in place. */
+  | { kind: "ready" }
+  /** The owner chose a part of the page to change. */
+  | { kind: "pick"; part: SitePart }
+  /** The owner wants a new section after this one, or first of all for null. `at` is the button they used. */
+  | { kind: "add"; after: SectionKey | null; at: Box };
 
-export function isPreviewReady(
+const isSection = (key: unknown): key is SectionKey => (SECTION_KEYS as readonly unknown[]).includes(key);
+export const isPart = (key: unknown): key is SitePart =>
+  key === "header" || key === "hero" || key === "footer" || isSection(key);
+
+/** A message the editor may act on, or null. Only its own preview frame, on the same origin, is listened to. */
+export function readPreviewReply(
   event: { origin: string; source: unknown; data: unknown },
   editor: { origin: string; frame: unknown },
-): boolean {
-  const m = event.data as { kind?: unknown } | null;
-  return (
-    event.origin === editor.origin &&
-    editor.frame !== null &&
-    event.source === editor.frame &&
-    typeof m === "object" &&
-    m !== null &&
-    m.kind === PREVIEW_READY.kind
-  );
+): PreviewReply | null {
+  if (event.origin !== editor.origin || editor.frame === null || event.source !== editor.frame) return null;
+  const m = event.data as { kind?: unknown; part?: unknown; after?: unknown; at?: unknown } | null;
+  if (!m || typeof m !== "object") return null;
+  if (m.kind === "ready") return { kind: "ready" };
+  if (m.kind === "pick" && isPart(m.part)) return { kind: "pick", part: m.part };
+  if (m.kind === "add" && (m.after === null || isSection(m.after))) {
+    const { left, top, width, height } = (m.at ?? {}) as Partial<Box>;
+    if (![left, top, width, height].every(Number.isFinite)) return null;
+    return { kind: "add", after: m.after, at: { left: left!, top: top!, width: width!, height: height! } };
+  }
+  return null;
 }
 
 /** Sheets are at most 16 KiB; allow room for the sanitiser's output, and no more. */
@@ -61,7 +76,9 @@ export function readPreviewMessage(
     if (m.css === null) return { kind: "css", css: null };
     if (typeof m.css === "string" && m.css.length <= MAX_CSS_CHARS) return { kind: "css", css: m.css };
   }
-  if (m.kind === "show" && PARTS.includes(m.part)) return { kind: "show", part: m.part!, play: m.play === true };
+  if (m.kind === "show" && isPart(m.part))
+    return { kind: "show", part: m.part, play: m.play === true, mark: m.mark === true };
+  if (m.kind === "order" && Array.isArray(m.keys)) return { kind: "order", keys: m.keys.filter(isSection) };
   return null;
 }
 

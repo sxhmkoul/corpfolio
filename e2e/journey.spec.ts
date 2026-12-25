@@ -593,7 +593,7 @@ test("the owner designs each part of the page, and tries another look and back",
   await expect
     .poll(() =>
       page
-        .frameLocator("iframe")
+        .frameLocator('iframe[title^="Preview of your profile"]')
         .locator('[data-section="contact"]')
         .evaluate((el) => el.getBoundingClientRect().top < window.innerHeight),
     )
@@ -903,6 +903,102 @@ test("the owner adds a video, companies, current work, questions and counting nu
   await expect(reader.getByText("In four weeks.")).toBeVisible();
   expect(elsewhere).toEqual([]);
   await visitor.close();
+});
+
+/** Presses something with a real mouse at the place it is drawn: the preview is scaled, which `click()` misjudges. */
+async function press(page: Page, target: Locator, at?: { x: number; y: number }) {
+  await target.scrollIntoViewIfNeeded();
+  const box = (await target.boundingBox())!;
+  await page.mouse.move(box.x + (at?.x ?? box.width / 2), box.y + (at?.y ?? box.height / 2));
+  await page.mouse.down();
+  await page.mouse.up();
+}
+
+test("the owner works on the page itself: opens a part, adds one between two, drags and undoes", async ({
+  page,
+  request,
+}) => {
+  const order = async () => sectionOrder(await (await request.get(`/${username}?css=off`)).text());
+  await page.goto("/app/profile");
+  const panel = page.locator("#group-site");
+  const preview = page.frameLocator('iframe[title^="Preview of your profile"]');
+  const previewed = () =>
+    preview.locator('main > [data-section]:not([data-section="hero"])').evaluateAll((all) => all.map((el) => el.id));
+  await expect(preview.getByRole("button", { name: "Edit Contact" })).toBeAttached();
+  const before = await order();
+  expect(before.length).toBeGreaterThan(2);
+  const [first, second] = before as [string, string];
+
+  // A click on a part opens its row, whatever was clicked, and the page stays where it is.
+  await expect(panel).not.toHaveAttribute("open");
+  await press(page, preview.locator(`[data-section="${first}"]`), { x: 30, y: 40 });
+  await expect(panel.locator(`[data-row="${first}"] > button`)).toBeFocused();
+  await expect(panel.locator(`[data-row="${first}"] > button`)).toHaveAttribute("aria-expanded", "true");
+  await press(page, preview.locator('[data-section="contact"] a').first());
+  await expect(panel.locator('[data-row="contact"] > button')).toHaveAttribute("aria-expanded", "true");
+  await expect(preview.locator("[data-site-root]")).toBeVisible();
+
+  // Once that has passed, a later save leaves the preview where the owner scrolled it.
+  await page.waitForTimeout(3_500);
+  await preview.locator('[data-section="hero"]').evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  const shown = () => page.locator('iframe[title^="Preview of your profile"]').getAttribute("src");
+  const earlier = await shown();
+  const headline = page.getByLabel("Headline", { exact: true });
+  await headline.fill(`${await headline.inputValue()} again`);
+  await expect.poll(shown, { timeout: 10_000 }).not.toBe(earlier);
+  await page.waitForTimeout(500);
+  await expect(preview.locator('[data-section="hero"]')).toBeInViewport();
+
+  // Add here offers what the page lacks, and puts it in that spot, marked and undoable.
+  await preview.locator(`[data-section="${first}"]`).scrollIntoViewIfNeeded();
+  await press(page, preview.locator(`[data-section="${first}"]`), { x: 30, y: 40 });
+  await press(page, preview.locator(`[data-edit-layer] button[aria-label^="Add here"]`).nth(1));
+  const menu = page.getByRole("menu", { name: "Add here" });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Contact" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await press(page, preview.locator(`[data-edit-layer] button[aria-label^="Add here"]`).nth(1));
+  await menu.getByRole("menuitem", { name: "Services and rates" }).click();
+  await expect(panel.locator('[data-row="services"] > button')).toBeFocused();
+  await expect.poll(previewed).toEqual([first, "services", ...before.slice(1)]);
+  await expect(preview.locator("[data-outline=services]")).toBeVisible();
+  await expect(preview.locator("[data-outline=services]")).toHaveCount(0);
+  await expect(page.getByText("Services and rates added")).toBeVisible();
+  await expect(page.getByText("All changes saved").first()).toBeVisible();
+  expect(await order()).toEqual(before); // sample content is for the owner alone
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(previewed).toEqual(before);
+
+  // A row dragged above the one before it. Escape puts it back; a drop saves, and can be undone.
+  const grip = panel.locator(`[data-drag="${second}"] [data-grip]`);
+  const lift = async () => {
+    await grip.scrollIntoViewIfNeeded();
+    const from = (await grip.boundingBox())!;
+    await page.mouse.move(from.x + 20, from.y + 24);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 20, from.y + 10, { steps: 3 });
+    const to = (await panel.locator(`[data-drag="${first}"]`).boundingBox())!;
+    await page.mouse.move(from.x + 20, to.y + 6, { steps: 6 });
+    await expect(panel.locator("[data-slot-open]")).toHaveCount(1);
+  };
+  await lift();
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(panel.locator("[data-slot-open]")).toHaveCount(0);
+  expect(await panel.locator("[data-drag]").first().getAttribute("data-drag")).toBe(first);
+  await lift();
+  await page.mouse.up();
+  await expect.poll(previewed).toEqual([second, first, ...before.slice(2)]);
+  await expect.poll(order).toEqual([second, first, ...before.slice(2)]);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(order).toEqual(before);
+
+  // These controls belong to the editor: not to the full-size preview, and never to the public page.
+  await page.goto("/preview?view=recruiter");
+  await expect(page.locator("[data-site-root]")).toBeVisible();
+  await expect(page.locator("[data-edit-layer]")).toHaveCount(0);
+  expect(await (await request.get(`/${username}?edit=1`)).text()).not.toContain("data-edit-layer");
 });
 
 test("a half-typed email is never saved, and the last working one stays on the site", async ({ page, request }) => {

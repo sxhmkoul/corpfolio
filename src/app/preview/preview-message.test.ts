@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { designSchema } from "@/lib/profile/schema";
 import { resolveTheme } from "@/components/site/themes";
-import { isPreviewReady, ownerStyleText, readPreviewMessage } from "./preview-message";
+import { ownerStyleText, readPreviewMessage, readPreviewReply } from "./preview-message";
 
 vi.mock("@/lib/fonts", () => {
   const font = (v: string) => ({ variable: v, className: v });
@@ -33,9 +33,19 @@ describe("readPreviewMessage", () => {
       kind: "show",
       part: "projects",
       play: true,
+      mark: false,
     });
     expect(readPreviewMessage(fromParent({ kind: "show", part: '"], body, [x="' }), page)).toBeNull();
     expect(readPreviewMessage(fromParent({ kind: "show" }), page)).toBeNull();
+  });
+
+  it("takes an order of sections, dropping anything that isn't one", () => {
+    const keys = ["skills", '"], body, [x="', "projects", 4];
+    expect(readPreviewMessage(fromParent({ kind: "order", keys }), page)).toEqual({
+      kind: "order",
+      keys: ["skills", "projects"],
+    });
+    expect(readPreviewMessage(fromParent({ kind: "order", keys: "skills" }), page)).toBeNull();
   });
 
   it("turns a design into the variables the site would render with", () => {
@@ -76,20 +86,37 @@ describe("ownerStyleText", () => {
   });
 });
 
-describe("isPreviewReady", () => {
+describe("readPreviewReply", () => {
   const frame = { name: "the preview frame" };
   const editor = { origin: page.origin, frame };
-  const ready = { origin: page.origin, source: frame, data: { kind: "ready" } };
+  const said = (data: unknown) => ({ origin: page.origin, source: frame, data });
+  const at = { left: 10, top: 20, width: 90, height: 32 };
 
-  it("accepts the preview frame's own announcement", () => {
-    expect(isPreviewReady(ready, editor)).toBe(true);
+  it("reads what the preview frame says", () => {
+    expect(readPreviewReply(said({ kind: "ready" }), editor)).toEqual({ kind: "ready" });
+    expect(readPreviewReply(said({ kind: "pick", part: "hero" }), editor)).toEqual({ kind: "pick", part: "hero" });
+    for (const after of ["projects", null])
+      expect(readPreviewReply(said({ kind: "add", after, at }), editor)).toEqual({ kind: "add", after, at });
   });
 
-  it("ignores another origin, another window, no frame, and other messages", () => {
-    expect(isPreviewReady({ ...ready, origin: "https://evil.test" }, editor)).toBe(false);
-    expect(isPreviewReady({ ...ready, source: { name: "another frame" } }, editor)).toBe(false);
-    expect(isPreviewReady(ready, { ...editor, frame: null })).toBe(false);
-    expect(isPreviewReady({ ...ready, data: { kind: "css", css: null } }, editor)).toBe(false);
-    expect(isPreviewReady({ ...ready, data: null }, editor)).toBe(false);
+  it("ignores another origin, another window and no frame", () => {
+    const ready = said({ kind: "ready" });
+    expect(readPreviewReply({ ...ready, origin: "https://evil.test" }, editor)).toBeNull();
+    expect(readPreviewReply({ ...ready, source: { name: "another frame" } }, editor)).toBeNull();
+    expect(readPreviewReply(ready, { ...editor, frame: null })).toBeNull();
+  });
+
+  it("ignores parts that don't exist and malformed messages", () => {
+    for (const data of [
+      null,
+      "ready",
+      { kind: "css", css: null },
+      { kind: "pick", part: '"] > button, [x="' },
+      { kind: "add", after: "hero", at },
+      { kind: "add", after: "projects" },
+      { kind: "add", after: "projects", at: { ...at, top: "20" } },
+      { kind: "add", after: "projects", at: { ...at, left: NaN } },
+    ])
+      expect(readPreviewReply(said(data), editor)).toBeNull();
   });
 });

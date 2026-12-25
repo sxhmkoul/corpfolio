@@ -159,17 +159,26 @@ export function withSample(data: ProfileData, { part, layout }: PartChoice): { d
 }
 
 /**
- * The owner's page with one section on it, holding sample content while it has none of its own. For the
- * editor's preview, which shows a section the moment it is added or selected. Null for an unknown section.
+ * The owner's page with these sections on it, each holding sample content while it has none of its own. For
+ * the editor's preview, which shows a section the moment it is added or selected. `samples` names the ones
+ * that needed it; anything that isn't a section is ignored.
  */
-export function sectionPreview(data: ProfileData, key: unknown): { data: ProfileData; sample?: SectionKey } | null {
-  const section = data.site.sections.find((s) => s.key === key);
-  if (!section) return null;
-  const { data: shown, sample } = hasContent(data, section.key)
-    ? { data, sample: false }
-    : withSample(data, { part: section.key, layout: section.layout });
-  const sections = section.hidden ? addSection(shown.site.sections, section.key) : shown.site.sections;
-  return { data: { ...shown, site: { ...shown.site, sections } }, sample: sample ? section.key : undefined };
+export function sectionPreview(data: ProfileData, keys: readonly unknown[]) {
+  return keys.reduce<{ data: ProfileData; samples: SectionKey[] }>(
+    (page, key) => {
+      const section = page.data.site.sections.find((s) => s.key === key);
+      if (!section) return page;
+      const { data: shown, sample } = hasContent(page.data, section.key)
+        ? { data: page.data, sample: false }
+        : withSample(page.data, { part: section.key, layout: section.layout });
+      const sections = section.hidden ? addSection(shown.site.sections, section.key) : shown.site.sections;
+      return {
+        data: { ...shown, site: { ...shown.site, sections } },
+        samples: sample ? [...page.samples, section.key] : page.samples,
+      };
+    },
+    { data, samples: [] },
+  );
 }
 
 /** A profile showing one design of one part, whatever else the owner has hidden. */
