@@ -1,0 +1,77 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { mediaUrl } from "@/lib/media/url";
+import {
+  choosePart,
+  layoutNow,
+  parsePartChoice,
+  PART_GROUPS,
+  partPreview,
+  withSample,
+  withSampleWork,
+} from "./library";
+import { profileDataSchema, SECTION_KEYS, SECTION_LAYOUTS } from "./schema";
+import { hasContent, visibleProfile } from "./views";
+
+const blank = profileDataSchema.parse({ basics: { name: "Ana" } });
+const choices = PART_GROUPS.flatMap((g) => g.parts).flatMap((p) =>
+  p.layouts.map((l) => ({ part: p.key, layout: l.key })),
+);
+
+describe("the library's section designs", () => {
+  it("offers every layout of every section once", () => {
+    for (const key of SECTION_KEYS)
+      expect(choices.filter((c) => c.part === key).map((c) => c.layout)).toEqual([...SECTION_LAYOUTS[key]]);
+  });
+
+  it("gives every design something to show, even for an empty profile", () => {
+    for (const choice of choices) {
+      const data = partPreview(blank, choice);
+      expect(layoutNow(data.site, choice.part)).toBe(choice.layout);
+      if (choice.part === "hero" || choice.part === "header" || choice.part === "footer") continue;
+      expect(hasContent(data, choice.part), choice.part).toBe(true);
+      expect(visibleProfile(data, "recruiter").sections).toContain(choice.part);
+    }
+  });
+
+  it("ships every sample picture it shows", () => {
+    const keys = new Set(
+      choices.flatMap((c) => JSON.stringify(partPreview(blank, c)).match(/sample\/[\w-]+\.\w+/g) ?? []),
+    );
+    expect(keys.size).toBe(8);
+    for (const key of keys) {
+      expect(mediaUrl(key)).toMatch(/^\/samples\//);
+      expect(existsSync(join(process.cwd(), "public", mediaUrl(key))), key).toBe(true);
+    }
+  });
+
+  it("shows the owner's own content, never the sample, once there is some", () => {
+    const own = profileDataSchema.parse({ faq: [{ id: "q", question: "Mine?", answer: "Yes" }] });
+    expect(withSample(own, { part: "faq", layout: "open" })).toEqual({ data: own, sample: false });
+    expect(withSample(blank, { part: "faq", layout: "open" }).sample).toBe(true);
+  });
+
+  it("treats confidential projects as nothing to show, since readers can't see them", () => {
+    const secret = profileDataSchema.parse({ projects: [{ id: "p", title: "Secret", confidential: true }] });
+    const { data, sample } = withSample(secret, { part: "projects", layout: "grid" });
+    expect(sample).toBe(true);
+    expect(JSON.stringify(data)).not.toContain("Secret");
+    expect(withSampleWork(secret).sample).toBe(true);
+  });
+
+  it("changes one part, and adds a hidden section above Contact", () => {
+    const site = choosePart(blank.site, { part: "faq", layout: "open" });
+    const shown = site.sections.filter((s) => !s.hidden).map((s) => s.key);
+    expect(shown.slice(-2)).toEqual(["faq", "contact"]);
+    expect(site.hero).toEqual(blank.site.hero);
+    const footer = choosePart(site, { part: "footer", layout: "signoff" });
+    expect(footer).toEqual({ ...site, footer: { layout: "signoff" } });
+  });
+
+  it("refuses a part or layout that doesn't exist", () => {
+    for (const bad of [null, {}, { part: "faq", layout: "poster" }, { part: "constructor", layout: "x" }, { part: 1 }])
+      expect(parsePartChoice(bad)).toBeNull();
+    expect(parsePartChoice({ part: "faq", layout: "open", extra: 1 })).toEqual({ part: "faq", layout: "open" });
+  });
+});

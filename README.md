@@ -1,27 +1,96 @@
 # Corpfolio
 
-This project was generated with [Angular CLI](https://github.com/angular/angular-cli) version 17.0.1.
+For people with real work and no website. Import a résumé, add two or three things you made, and get the same day:
 
-## Development server
+- a portfolio site at a short link (`/your-name`), built from sections you can reorder, hide and restyle, in one of three themes. Live sites show as screenshots, GitHub repositories with their description and languages, and private work as a write-up;
+- your business card as the link's preview image in WhatsApp, LinkedIn and Slack, and as a QR code that opens the same link;
+- a free PDF résumé generated from the same data, plus a "Save contact" vCard;
+- private links per recruiter or client, with open tracking, expiry and an off switch. They can show confidential (NDA) work to that one reader;
+- an address that keeps working: change it and the old one forwards to the new one forever.
 
-Run `ng serve` for a dev server. Navigate to `http://localhost:4200/`. The application will automatically reload if you change any of the source files.
+Why it's built this way: see `reports/Portfolio sharing pain points and competitors.md` (research) and `docs/SPEC.md` (product spec).
 
-## Code scaffolding
+## Run it
 
-Run `ng generate component component-name` to generate a new component. You can also use `ng generate directive|pipe|service|class|guard|interface|enum|module`.
+```bash
+npm install
+npm run dev
+```
 
-## Build
+Open http://localhost:3000. With no Supabase keys, the app runs in **local mode**: one built-in account, data saved to `.data/db.json` (or `$CORPFOLIO_DATA_DIR/db.json`). A production build refuses to start in local mode unless `CORPFOLIO_LOCAL_MODE=1` is set, so a deploy with missing keys fails loudly instead of writing to disk.
 
-Run `ng build` to build the project. The build artifacts will be stored in the `dist/` directory.
+New profiles start **unpublished**. Sign in, choose your link, import a PDF (or skip), add your work (or skip), then press Publish in the editor (`/app/profile`).
 
-## Running unit tests
+### Outside services
 
-Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
+Each one is optional; the app runs without any of them.
 
-## Running end-to-end tests
+| Variable                  | What it turns on                                                               | Without it                                                      |
+| ------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| `ANTHROPIC_API_KEY`       | Résumé and LinkedIn PDF import, read by Claude (up to 10 a day per account)    | The setup says import isn't set up and goes on to the next step |
+| `MICROLINK_API_KEY`       | Microlink's paid plan for screenshots and link previews                        | Microlink's free tier, about 25 captures a day                  |
+| `GITHUB_TOKEN`            | 5,000 repository lookups an hour                                               | GitHub's anonymous limit, 60 an hour                            |
+| `CORPFOLIO_FAKE_SERVICES` | `1` returns fixed captures and imports with no network (tests use this)        | Real calls                                                      |
+| `CORPFOLIO_CUSTOM_CSS`    | `off` stops every site serving its owner's custom CSS (the saved text is kept) | Custom CSS is served                                            |
 
-Run `ng e2e` to execute the end-to-end tests via a platform of your choice. To use this command, you need to first add a package that implements end-to-end testing capabilities.
+Corpfolio never fetches owners' links from its own server: Microlink and GitHub do, so a pasted address can't reach the server's private network. PDFs are sent to Claude to read and are never stored.
 
-## Further help
+## Scripts
 
-To get more help on the Angular CLI use `ng help` or go check out the [Angular CLI Overview and Command Reference](https://angular.io/cli) page.
+| Command             | What it does                                                                                                                             |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`       | Dev server.                                                                                                                              |
+| `npm run build`     | Production build.                                                                                                                        |
+| `npm run lint`      | ESLint.                                                                                                                                  |
+| `npm run typecheck` | Generates route types, then `tsc --noEmit`.                                                                                              |
+| `npm run format`    | Prettier (with the Tailwind class sorter). `format:check` in CI.                                                                         |
+| `npm test`          | Vitest unit tests (`src/**/*.test.ts`).                                                                                                  |
+| `npm run test:e2e`  | Playwright against a production build in local mode, desktop + Pixel 7. Run `npm run build` and `npx playwright install chromium` first. |
+| `npm run check`     | Everything above except e2e.                                                                                                             |
+
+CI (`.github/workflows/ci.yml`) runs all of it, e2e included, on every push and pull request.
+
+## Customising a site
+
+Owners start from a theme (Minimal, Studio or Ledger) and can change its colours, font pairing, corners, spacing and heading weight from the editor's **Your site** panel; a contrast check flags hard-to-read colours but never blocks a save. An **Advanced: custom CSS** panel lets people who write CSS go further.
+
+Each part of the page also has its own design: seven introductions, three headers, three footers, and for every section its layout, heading, background, width, spacing, divider and movement on scroll. The choices live in `src/lib/profile/site-options.ts`; their keys are stored in profiles, so add new ones freely but never rename one. Movement never runs for readers who ask for reduced motion, and the page is complete without JavaScript.
+
+Seven sections are widgets: gallery, before and after, video, logos, working on now, questions and answers, and a booking link. A widget is an ordinary section, so it gets order, design and views like any other. To add one, add its key to `SECTION_KEYS` and `WIDGET_KEYS` and the type checker lists most of what else it needs; pictures it stores must also be returned by `mediaKeysIn`, or they are deleted a day later. Videos and the booking link only ever link out: no outside code or frames load on a site. Pictures are scaled down in the browser before upload (`src/lib/client/image.ts`), which also drops the location details cameras add to photos.
+
+A new site starts with a finished look picked from its address and content (`src/lib/profile/looks.ts`), and **Try another look** makes a new one with an Undo. A look changes only design: words, pictures, section order and hidden sections stay.
+
+**Library** (`/app/library`) shows every look, and every design of every section and widget, live on the owner's own site. Choosing one saves it at once, with an Undo. A look added to `RECIPES` or a layout added to `SECTION_LAYOUTS` appears there by itself. The browser only sends the name of a choice; the server makes the look again from the stored profile. Where an owner has no content yet, a design is shown on sample content (`src/lib/profile/library.ts`, pictures in `public/samples`), which is never saved to their site.
+
+Owner CSS is checked on the server when saved (`src/lib/custom-css/sanitise.ts`): it keeps ordinary style rules and `@media`, `@supports`, `@container` and `@starting-style`, drops everything else, and allows `url()` only for the owner's own uploaded images. What it drops is listed in the editor with a reason. It is served in its own cascade layer, scoped to the site and stopping at the business card, so it can't reach the app, the editor, other owners' pages or the card. No owner HTML or JavaScript is ever accepted.
+
+The site's Content-Security-Policy (`src/lib/security-policy.ts`) backs the filter: pages load images, fonts and styles only from Corpfolio, plus the Supabase public media bucket when `NEXT_PUBLIC_SUPABASE_URL` is set. Any page can be viewed without owner CSS by adding `?css=off`. The stable names owner CSS can rely on are in `src/components/site/hooks.ts`.
+
+## Design
+
+`DESIGN.md` is the design system (tokens, components, rules); `PRODUCT.md` is the UX spec. Tokens live in `src/app/globals.css`. App chrome uses only those tokens and the shadcn/ui components in `src/components/ui`; the public site's three themes set their own colours and fonts in `src/components/site/themes.ts`.
+
+## Real accounts (Supabase)
+
+1. Create a Supabase project.
+2. Run every file in `supabase/migrations/`, oldest first, in the SQL editor (or `supabase db push`). They create the tables, the old-address history, the import log and a public-read `media` storage bucket for screenshots and uploaded images (PNG, JPEG or WebP, up to 5 MB). In local mode the same images go to `.data/uploads/`.
+3. In Authentication, enable email sign-in and (optionally) Google, and add `http://localhost:3000/auth/callback` and your production `/auth/callback` URL to the redirect allow list.
+4. Copy `.env.example` to `.env.local` and fill in the URL, publishable key and secret key.
+
+All database access goes through the server with the secret key. The tables have RLS on with no policies, so the browser key can't read them.
+
+## Layout
+
+| Path                        | What it is                                                        |
+| --------------------------- | ----------------------------------------------------------------- |
+| `src/lib/profile/schema.ts` | The profile document (Zod). Everything else is generated from it. |
+| `src/lib/profile/views.ts`  | Recruiter / client views, confidential filtering, phone hiding.   |
+| `src/lib/store/`            | Storage: Supabase, or the local JSON file.                        |
+| `src/components/site/`      | The public site: themes, and each section with its layouts.       |
+| `src/lib/capture/`          | Screenshots (Microlink) and repository details (GitHub).          |
+| `src/lib/import/`           | PDF import: Claude extraction, then filling only empty fields.    |
+| `src/lib/og/`               | The business card drawn as the link-preview image.                |
+| `src/lib/pdf/resume.tsx`    | The ATS-friendly PDF.                                             |
+| `src/app/[username]/`       | Public page, PDF, vCard, link-preview image, private links.       |
+| `src/app/app/`              | Signed-in area: setup, editor, private links, card, settings.     |
+| `archive/angular-v0/`       | The earlier Angular attempt, kept for reference.                  |

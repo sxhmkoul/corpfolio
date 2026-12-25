@@ -1,0 +1,49 @@
+{
+  "name": "Meera Iyer",
+  "headline": "Backend engineer, payments",
+  "summary": "Six years building payment systems that stay up on bad networks.",
+  "location": "Pune, India",
+  "email": "meera@example.com",
+  "phone": "+91 98200 00000",
+  "links": [
+    { "label": "GitHub", "url": "github.com/meera-example" },
+    { "label": "Blog", "url": "https://meera.example.dev/writing" },
+    { "label": "Bad", "url": "javascript:alert(1)" }
+  ],
+  "experience": [
+    {
+      "company": "Northwind Pay",
+      "role": "Senior backend engineer",
+      "location": "Pune",
+      "start": "Mar 2021",
+      "end": "",
+      "bullets": ["Cut settlement failures by 41% with idempotent retries.", "Led a team of 4."]
+    },
+    {
+      "company": "Ledgerline",
+      "role": "Backend engineer",
+      "location": "Bengaluru",
+      "start": "2018",
+      "end": "Feb 2021",
+      "bullets": ["Built the reconciliation service."]
+    }
+  ],
+  "education": [
+    {
+      "school": "College of Engineering, Pune",
+      "degree": "B.Tech, Computer Engineering",
+      "start": "2014",
+      "end": "2018"
+    }
+  ],
+  "skills": ["Go", "PostgreSQL", "Kafka", "go", "Distributed systems"],
+  "certifications": [{ "name": "AWS Certified Solutions Architect", "issuer": "Amazon Web Services", "year": "2022" }],
+  "projects": [
+    {
+      "title": "Open-source UPI mock server",
+      "role": "Author",
+      "link": "https://github.com/meera-example/upi-mock",
+      "summary": "A local UPI server for testing payment flows."
+    }
+  ]
+}
