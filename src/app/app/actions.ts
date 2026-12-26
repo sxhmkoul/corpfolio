@@ -22,7 +22,7 @@ import {
   type Status,
 } from "@/lib/profile/schema";
 import { capturableUrl, capturer, githubRepo } from "@/lib/capture";
-import { MAX_PDF_BYTES, extractProfile, importAvailable, importRefusal, mergeImport } from "@/lib/import";
+import { MAX_PDF_BYTES, extractProfile, importReader, importRefusal, mergeImport } from "@/lib/import";
 import { media } from "@/lib/media";
 import { MAX_IMAGE_BYTES, validateImage } from "@/lib/media/validate";
 import type { CssDiagnostic } from "@/lib/custom-css/sanitise";
@@ -216,7 +216,7 @@ export async function captureVideo(link: string): Promise<ActionResult<{ title: 
 }
 
 /**
- * Reads a résumé or LinkedIn PDF with Claude and fills the owner's empty fields from it. Nothing the
+ * Reads a résumé or LinkedIn PDF with an AI service and fills the owner's empty fields from it. Nothing the
  * owner typed is overwritten, publishing is unchanged, and the PDF is never stored or logged.
  * Checks run before the paid call: availability, size, file signature, then the daily limit.
  */
@@ -227,7 +227,7 @@ export async function importResume(form: FormData): Promise<ActionResult<{ fille
   const size = file instanceof File ? file.size : 0;
   // Only a file within the size limit is read into memory.
   const bytes = size > 0 && size <= MAX_PDF_BYTES ? new Uint8Array(await (file as File).arrayBuffer()) : null;
-  const checks = { available: importAvailable(), size, bytes };
+  const checks = { available: importReader() !== null, size, bytes };
   const refusal = importRefusal({ ...checks, usedToday: 0 });
   if (refusal) return fail(refusal);
   // Recorded before counting, so parallel imports can't all see room under the daily limit: the

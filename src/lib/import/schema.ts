@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * What Claude extracts from a résumé or LinkedIn PDF. Every field is required so the structured
+ * What the AI extracts from a résumé or LinkedIn PDF. Every field is required so the structured
  * output is complete; anything the PDF doesn't state comes back as "" or []. Lengths and counts are
  * clipped to the profile's limits when mapped (map.ts), not here: the API ignores those constraints.
  */

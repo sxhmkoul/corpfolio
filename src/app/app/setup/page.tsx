@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
-import { importAvailable } from "@/lib/import";
+import { importReader, READERS } from "@/lib/import";
 import { store } from "@/lib/store";
 import { PageSkeleton } from "../skeletons";
 import { ImportStep } from "./import-step";
@@ -22,7 +22,10 @@ async function Step() {
   const user = await requireUser();
   const profile = await store.getProfileByUser(user.id);
   if (!profile) redirect("/app");
-  if (profile.data.setupStep === "import") return <ImportStep available={importAvailable()} />;
+  if (profile.data.setupStep === "import") {
+    const reader = importReader();
+    return <ImportStep reader={reader && READERS[reader]} />;
+  }
   if (profile.data.setupStep === "work") return <WorkStep />;
   redirect("/app/profile");
 }

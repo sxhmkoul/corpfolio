@@ -25,15 +25,17 @@ New profiles start **unpublished**. Sign in, choose your link, import a PDF (or 
 
 Each one is optional; the app runs without any of them.
 
-| Variable                  | What it turns on                                                               | Without it                                                      |
-| ------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| `ANTHROPIC_API_KEY`       | Résumé and LinkedIn PDF import, read by Claude (up to 10 a day per account)    | The setup says import isn't set up and goes on to the next step |
-| `MICROLINK_API_KEY`       | Microlink's paid plan for screenshots and link previews                        | Microlink's free tier, about 25 captures a day                  |
-| `GITHUB_TOKEN`            | 5,000 repository lookups an hour                                               | GitHub's anonymous limit, 60 an hour                            |
-| `CORPFOLIO_FAKE_SERVICES` | `1` returns fixed captures and imports with no network (tests use this)        | Real calls                                                      |
-| `CORPFOLIO_CUSTOM_CSS`    | `off` stops every site serving its owner's custom CSS (the saved text is kept) | Custom CSS is served                                            |
+| Variable                  | What it turns on                                                                                                                                                                         | Without it                                                                        |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `GEMINI_API_KEY`          | Résumé and LinkedIn PDF import, read by Google's Gemini (up to 10 a day per account). The key's Google project must have billing on: the free tier's terms rule out personal information | Claude reads them, if its key is set                                              |
+| `GEMINI_MODEL`            | Another Gemini model for the import                                                                                                                                                      | `gemini-3.5-flash-lite`                                                           |
+| `ANTHROPIC_API_KEY`       | The same import, read by Claude                                                                                                                                                          | With neither key, the setup says import isn't set up and goes on to the next step |
+| `MICROLINK_API_KEY`       | Microlink's paid plan for screenshots and link previews                                                                                                                                  | Microlink's free tier, about 25 captures a day                                    |
+| `GITHUB_TOKEN`            | 5,000 repository lookups an hour                                                                                                                                                         | GitHub's anonymous limit, 60 an hour                                              |
+| `CORPFOLIO_FAKE_SERVICES` | `1` returns fixed captures and imports with no network (tests use this)                                                                                                                  | Real calls                                                                        |
+| `CORPFOLIO_CUSTOM_CSS`    | `off` stops every site serving its owner's custom CSS (the saved text is kept)                                                                                                           | Custom CSS is served                                                              |
 
-Corpfolio never fetches owners' links from its own server: Microlink and GitHub do, so a pasted address can't reach the server's private network. PDFs are sent to Claude to read and are never stored.
+Corpfolio never fetches owners' links from its own server: Microlink and GitHub do, so a pasted address can't reach the server's private network. PDFs are sent to the AI service whose key is set, which the setup page names, and are never stored.
 
 ## Scripts
 
@@ -85,16 +87,16 @@ All database access goes through the server with the secret key. The tables have
 
 ## Layout
 
-| Path                        | What it is                                                        |
-| --------------------------- | ----------------------------------------------------------------- |
-| `src/lib/profile/schema.ts` | The profile document (Zod). Everything else is generated from it. |
-| `src/lib/profile/views.ts`  | Recruiter / client views, confidential filtering, phone hiding.   |
-| `src/lib/store/`            | Storage: Supabase, or the local JSON file.                        |
-| `src/components/site/`      | The public site: themes, and each section with its layouts.       |
-| `src/lib/capture/`          | Screenshots (Microlink) and repository details (GitHub).          |
-| `src/lib/import/`           | PDF import: Claude extraction, then filling only empty fields.    |
-| `src/lib/og/`               | The business card drawn as the link-preview image.                |
-| `src/lib/pdf/resume.tsx`    | The ATS-friendly PDF.                                             |
-| `src/app/[username]/`       | Public page, PDF, vCard, link-preview image, private links.       |
-| `src/app/app/`              | Signed-in area: setup, editor, private links, card, settings.     |
-| `archive/angular-v0/`       | The earlier Angular attempt, kept for reference.                  |
+| Path                        | What it is                                                               |
+| --------------------------- | ------------------------------------------------------------------------ |
+| `src/lib/profile/schema.ts` | The profile document (Zod). Everything else is generated from it.        |
+| `src/lib/profile/views.ts`  | Recruiter / client views, confidential filtering, phone hiding.          |
+| `src/lib/store/`            | Storage: Supabase, or the local JSON file.                               |
+| `src/components/site/`      | The public site: themes, and each section with its layouts.              |
+| `src/lib/capture/`          | Screenshots (Microlink) and repository details (GitHub).                 |
+| `src/lib/import/`           | PDF import: Gemini or Claude extraction, then filling only empty fields. |
+| `src/lib/og/`               | The business card drawn as the link-preview image.                       |
+| `src/lib/pdf/resume.tsx`    | The ATS-friendly PDF.                                                    |
+| `src/app/[username]/`       | Public page, PDF, vCard, link-preview image, private links.              |
+| `src/app/app/`              | Signed-in area: setup, editor, private links, card, settings.            |
+| `archive/angular-v0/`       | The earlier Angular attempt, kept for reference.                         |

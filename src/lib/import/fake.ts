@@ -1,4 +1,4 @@
-import type { ExtractResult } from "./claude";
+import type { ExtractResult } from "./reading";
 import { extractionSchema } from "./schema";
 
 /** Fake mode (CORPFOLIO_FAKE_SERVICES=1): every PDF reads as this two-job résumé. */

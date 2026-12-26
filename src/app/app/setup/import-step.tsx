@@ -9,7 +9,7 @@ import { finishImportStep, importResume } from "../actions";
 import { SetupSteps } from "./steps";
 
 /** Step two: fill the profile from a résumé or LinkedIn PDF, or skip and type it later. */
-export function ImportStep({ available }: { available: boolean }) {
+export function ImportStep({ reader }: { reader: string | null }) {
   const inputId = useId();
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,11 +43,10 @@ export function ImportStep({ available }: { available: boolean }) {
         experience, education and skills, and you check everything before anything is public.
       </p>
 
-      {available ? (
+      {reader ? (
         <div className="mt-10 flex flex-col gap-5">
           <p id={`${inputId}-notice`} className="border border-rule bg-card px-4 py-3 text-small">
-            Your PDF is read by Claude, an AI service from Anthropic, to find your details. Corpfolio keeps the details
-            it finds, not the file.
+            Your PDF is read by {reader}, to find your details. Corpfolio keeps the details it finds, not the file.
           </p>
           <div>
             <label htmlFor={inputId} className="text-small font-semibold">
