@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
-import { displayHost, isSupabaseConfigured } from "@/lib/config";
+import { displayHost, googleSignInAvailable, isSupabaseConfigured } from "@/lib/config";
 import { ClaimNote } from "./claim-note";
 import { LoginForm } from "./login-form";
 
@@ -57,7 +57,7 @@ async function LoginBody({ searchParams }: Pick<PageProps<"/login">, "searchPara
   return (
     <>
       {notice}
-      <LoginForm />
+      <LoginForm google={googleSignInAvailable()} />
     </>
   );
 }

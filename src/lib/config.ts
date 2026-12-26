@@ -14,6 +14,11 @@ export function siteUrl() {
   return (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 }
 
+/** Google sign-in needs its own setup in Supabase, so its button only shows once this says it is done. */
+export function googleSignInAvailable() {
+  return process.env.CORPFOLIO_GOOGLE_SIGN_IN === "on";
+}
+
 /** The operator's switch: CORPFOLIO_CUSTOM_CSS=off stops every site serving its owner's custom CSS. */
 export function customCssAllowed() {
   return process.env.CORPFOLIO_CUSTOM_CSS !== "off";

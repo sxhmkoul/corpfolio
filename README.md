@@ -76,8 +76,10 @@ The site's Content-Security-Policy (`src/lib/security-policy.ts`) backs the filt
 
 1. Create a Supabase project.
 2. Run every file in `supabase/migrations/`, oldest first, in the SQL editor (or `supabase db push`). They create the tables, the old-address history, the import log and a public-read `media` storage bucket for screenshots and uploaded images (PNG, JPEG or WebP, up to 5 MB). In local mode the same images go to `.data/uploads/`.
-3. In Authentication, enable email sign-in and (optionally) Google, and add `http://localhost:3000/auth/callback` and your production `/auth/callback` URL to the redirect allow list.
+3. In Authentication, enable email sign-in, set the Site URL to your production address, and add `http://localhost:3000/auth/callback**` and your production `/auth/callback**` address to the redirect allow list. For Google sign-in, enable that provider too and set `CORPFOLIO_GOOGLE_SIGN_IN=on`. Supabase's built-in email only reaches members of your own Supabase team, two an hour: add an email service (custom SMTP) before inviting anyone.
 4. Copy `.env.example` to `.env.local` and fill in the URL, publishable key and secret key.
+
+`vercel.json` runs the server in Mumbai (`bom1`). Change it if your database is in another region: every page reads from it.
 
 All database access goes through the server with the secret key. The tables have RLS on with no policies, so the browser key can't read them.
 

@@ -14,7 +14,7 @@ function explain(error: { status?: number; message: string }) {
   return "We couldn't send the sign-in email. Check your connection and try again.";
 }
 
-export function LoginForm() {
+export function LoginForm({ google }: { google: boolean }) {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<State>({ kind: "idle" });
 
@@ -37,7 +37,7 @@ export function LoginForm() {
     }
   };
 
-  const google = async () => {
+  const signInWithGoogle = async () => {
     const { error } = await createSupabaseBrowserClient().auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: callback() },
@@ -87,14 +87,18 @@ export function LoginForm() {
           {state.kind === "sending" ? "Sending…" : "Email me a sign-in link"}
         </Button>
       </form>
-      <div className="flex items-center gap-3 text-small text-slate" aria-hidden>
-        <span className="h-px flex-1 bg-rule" />
-        or
-        <span className="h-px flex-1 bg-rule" />
-      </div>
-      <Button type="button" variant="outline" size="lg" onClick={google} className="w-full">
-        Continue with Google
-      </Button>
+      {google && (
+        <>
+          <div className="flex items-center gap-3 text-small text-slate" aria-hidden>
+            <span className="h-px flex-1 bg-rule" />
+            or
+            <span className="h-px flex-1 bg-rule" />
+          </div>
+          <Button type="button" variant="outline" size="lg" onClick={signInWithGoogle} className="w-full">
+            Continue with Google
+          </Button>
+        </>
+      )}
       {state.kind === "error" && (
         <p
           role="alert"
