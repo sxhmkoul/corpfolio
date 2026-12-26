@@ -29,8 +29,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
-    // Image uploads are up to 5 MB and PDF imports up to 10 MB; the default 1 MB would refuse most.
-    serverActions: { bodySizeLimit: "11mb" },
+    // Image uploads are up to 5 MB and PDF imports up to 4 MB; the default 1 MB would refuse most.
+    serverActions: { bodySizeLimit: "6mb" },
   },
   // react-pdf uses Node-only modules and lightningcss a native binary; load both at runtime instead of bundling them.
   serverExternalPackages: ["@react-pdf/renderer", "lightningcss"],

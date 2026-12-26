@@ -37,13 +37,31 @@ async function read(): Promise<Db> {
   }
 }
 
+/** Swaps in the new contents whole, so a page loading during a save never reads half a file. */
+async function replaceFile(contents: string) {
+  const next = `${file}.${randomUUID()}.tmp`;
+  await fs.writeFile(next, contents);
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fs.rename(next, file);
+    } catch (err) {
+      // Windows refuses the swap for a moment while another program has the file open.
+      if (attempt === 10 || !["EPERM", "EACCES", "EBUSY"].includes((err as NodeJS.ErrnoException).code ?? "")) {
+        await fs.rm(next, { force: true });
+        throw err;
+      }
+      await new Promise((r) => setTimeout(r, 20 * attempt));
+    }
+  }
+}
+
 /** Serialises writes so concurrent requests don't overwrite each other. */
 function mutate<T>(fn: (db: Db) => T): Promise<T> {
   const run = queue.then(async () => {
     const db = await read();
     const result = fn(db);
     await fs.mkdir(path.dirname(file), { recursive: true });
-    await fs.writeFile(file, JSON.stringify(db, null, 2));
+    await replaceFile(JSON.stringify(db, null, 2));
     return result;
   });
   queue = run.catch(() => undefined);

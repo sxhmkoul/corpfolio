@@ -8,6 +8,7 @@ import {
   parsePartChoice,
   PART_GROUPS,
   partPreview,
+  sectionPreview,
   withSample,
   withSampleWork,
 } from "./library";
@@ -18,6 +19,35 @@ const blank = profileDataSchema.parse({ basics: { name: "Ana" } });
 const choices = PART_GROUPS.flatMap((g) => g.parts).flatMap((p) =>
   p.layouts.map((l) => ({ part: p.key, layout: l.key })),
 );
+
+describe("the editor's preview of sections being added", () => {
+  const on = (data: typeof blank) => visibleProfile(data, "recruiter").sections;
+
+  it("shows an empty widget with sample content before it is on the page", () => {
+    const { data, samples } = sectionPreview(blank, ["faq"]);
+    expect(samples).toEqual(["faq"]);
+    expect(on(data)).toContain("faq");
+    expect(on(data).at(-1)).toBe("contact");
+    expect(on(blank)).not.toContain("faq");
+  });
+
+  it("uses the owner's own content as soon as there is some, and fills in nothing else", () => {
+    const own = profileDataSchema.parse({ ...blank, faq: [{ id: "f1", question: "When?", answer: "Now." }] });
+    const { data, samples } = sectionPreview(own, ["faq"]);
+    expect(samples).toEqual([]);
+    expect(data.faq).toEqual(own.faq);
+    expect(data.gallery).toEqual([]);
+  });
+
+  it("shows several at once, so adding a second doesn't take the first away", () => {
+    const { data, samples } = sectionPreview(blank, ["gallery", "faq"]);
+    expect(samples).toEqual(["gallery", "faq"]);
+    expect(on(data)).toEqual(expect.arrayContaining(["gallery", "faq"]));
+  });
+
+  it("ignores a section that doesn't exist", () =>
+    expect(sectionPreview(blank, ["nope", undefined])).toEqual({ data: blank, samples: [] }));
+});
 
 describe("the library's section designs", () => {
   it("offers every layout of every section once", () => {

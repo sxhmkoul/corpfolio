@@ -1,8 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState, type ComponentProps, type ReactNode } from "react";
-import { ArrowDownIcon, ArrowUpIcon, EyeOffIcon, PlusIcon, SlidersHorizontalIcon } from "lucide-react";
+import { useId, useRef, type ComponentProps, type PointerEvent, type ReactNode } from "react";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  EyeOffIcon,
+  GripVerticalIcon,
+  PencilIcon,
+  PlusIcon,
+  SlidersHorizontalIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   LAYOUT_LABELS,
@@ -16,24 +24,27 @@ import {
 import { cn } from "@/lib/utils";
 import { hasContent } from "@/lib/profile/views";
 import { FOOTER_LAYOUTS, HEADER_LAYOUTS, HERO_LAYOUTS, STYLE_OPTIONS } from "@/lib/profile/site-options";
+import type { SitePart } from "@/lib/profile/library";
 import { groupFor } from "./groups";
-import { addSection, moveSection } from "@/lib/profile/site-order";
 import { CustomCssPanel } from "./custom-css-panel";
 import { HeroDesign } from "./hero-design";
 import { SectionDesign } from "./section-design";
 import { ThemeEditor } from "./theme-editor";
+import { useDragRows } from "./use-drag-rows";
+import type { usePageParts } from "./use-page-parts";
 
 type Site = ProfileData["site"];
 
 /**
  * The Site panel: the look and theme (ThemeEditor), then the page from top to bottom: header, introduction,
- * the sections in order, footer. Each has a design of its own. Reordering uses buttons, which work by touch
- * and keyboard alike (KTD10).
+ * the sections in order, footer. Each has a design of its own. Sections are dragged into order by their grips;
+ * each also has buttons that move it, for the keyboard and anyone who can't drag (KTD10).
  */
 export function SitePanel({
   data,
   onSite,
   onShow,
+  parts,
   theme,
   customCss,
 }: {
@@ -41,18 +52,18 @@ export function SitePanel({
   /** Changes apply to the latest site, so an image that finishes uploading late undoes nothing. */
   onSite: (change: (site: Site) => Site) => void;
   /** Points the preview at the part being changed; `play` also runs its movement once the change is saved. */
-  onShow: (part: string, play?: boolean) => void;
+  onShow: (part: SitePart, play?: boolean) => void;
+  /** Which part is open, and the ways to add, move and hide sections. The preview uses the same ones. */
+  parts: Pick<ReturnType<typeof usePageParts>, "selected" | "select" | "add" | "move" | "step" | "hide">;
   theme: ComponentProps<typeof ThemeEditor>;
   customCss: ComponentProps<typeof CustomCssPanel>;
 }) {
-  /** The part being changed. One at a time, so the page reads as a list and not as fifty controls. */
-  const [selected, setSelected] = useState<string | null>(null);
-  const row = (part: string) => ({
+  // One part is open at a time, so the page reads as a list and not as fifty controls.
+  const { selected, select } = parts;
+  const row = (part: SitePart) => ({
+    part,
     selected: selected === part,
-    onSelect: () => {
-      setSelected(selected === part ? null : part);
-      if (selected !== part) onShow(part);
-    },
+    onSelect: () => select(selected === part ? null : part),
   });
   const { header, footer, sections } = data.site;
   const shown = sections.filter((s) => !s.hidden);
@@ -62,6 +73,12 @@ export function SitePanel({
     { title: "Add a section", sections: hidden.filter((s) => !isWidget(s)) },
     { title: "Add a widget", sections: hidden.filter(isWidget) },
   ].filter((g) => g.sections.length > 0);
+  const list = useRef<HTMLOListElement>(null);
+  const { drag, start } = useDragRows<SectionKey>(list, {
+    onLift: () => select(null),
+    onDrop: parts.move,
+    onTap: (key) => row(key).onSelect(),
+  });
   const onSections = (change: (sections: SiteSection[]) => SiteSection[]) =>
     onSite((site) => ({ ...site, sections: change(site.sections) }));
   const set = (key: SectionKey, patch: Partial<SiteSection>) => {
@@ -84,10 +101,11 @@ export function SitePanel({
       <div>
         <h3 className="text-small font-semibold">Page</h3>
         <p className="mt-0.5 text-caption text-slate">
-          In the order readers see it. Choose a part to change its design or move it. Sections with nothing in them yet
-          stay off your site.
+          In the order readers see it. Choose a part to change its design, or drag its grip to move it. Sections with
+          nothing in them yet stay off your site.
         </p>
-        <ol className="mt-3 flex flex-col border border-rule bg-background">
+        <ol ref={list} className="relative mt-3 flex flex-col border border-rule bg-background">
+          {drag && <li aria-hidden data-slot-open className="absolute inset-x-0 bg-ink/10" style={drag.slot} />}
           <PageRow label="Header" now={HEADER_LAYOUTS[header.layout]} {...row("header")}>
             <LayoutSelect
               label="Header"
@@ -125,10 +143,13 @@ export function SitePanel({
                 label={label}
                 now={LAYOUT_LABELS[s.layout] ?? s.layout}
                 {...row(s.key)}
+                lifted={drag?.key === s.key}
+                onGrip={(e) => start(e, s.key)}
                 note={
                   !hasContent(data, s.key) && (
                     <>
-                      Nothing in it yet, so readers don&apos;t see it.{" "}
+                      Nothing in it yet, so readers don&apos;t see it.
+                      {selected === s.key && " The preview shows sample content."}{" "}
                       <button
                         type="button"
                         className="font-semibold text-ink underline"
@@ -152,12 +173,23 @@ export function SitePanel({
                 }
                 move={
                   <>
+                    {hasContent(data, s.key) && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Edit the content of ${label}`}
+                        onClick={() => openGroup(groupFor(s.key))}
+                      >
+                        <PencilIcon data-icon="inline-start" aria-hidden />
+                        Edit content
+                      </Button>
+                    )}
                     <Button
                       variant="outline"
                       size="sm"
                       aria-label={`Move ${label} up`}
                       disabled={i === 0}
-                      onClick={() => onSections((all) => moveSection(all, s.key, -1))}
+                      onClick={() => parts.step(s.key, -1)}
                     >
                       <ArrowUpIcon data-icon="inline-start" aria-hidden />
                       Move up
@@ -167,17 +199,12 @@ export function SitePanel({
                       size="sm"
                       aria-label={`Move ${label} down`}
                       disabled={i === shown.length - 1}
-                      onClick={() => onSections((all) => moveSection(all, s.key, 1))}
+                      onClick={() => parts.step(s.key, 1)}
                     >
                       <ArrowDownIcon data-icon="inline-start" aria-hidden />
                       Move down
                     </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      aria-label={`Hide ${label}`}
-                      onClick={() => set(s.key, { hidden: true })}
-                    >
+                    <Button variant="outline" size="sm" aria-label={`Hide ${label}`} onClick={() => parts.hide(s.key)}>
                       <EyeOffIcon data-icon="inline-start" aria-hidden />
                       Hide
                     </Button>
@@ -213,7 +240,7 @@ export function SitePanel({
           <ul className="mt-3 flex flex-wrap gap-2">
             {group.sections.map((s) => (
               <li key={s.key}>
-                <Button variant="outline" size="sm" onClick={() => onSections((all) => addSection(all, s.key))}>
+                <Button variant="outline" size="sm" onClick={() => parts.add(s.key)}>
                   <PlusIcon data-icon="inline-start" aria-hidden />
                   {SECTION_LABELS[s.key]}
                 </Button>
@@ -281,6 +308,7 @@ function LayoutSelect({
 
 /** One part of the page. Closed it is a name and its layout; selected, its design and where it sits. */
 function PageRow({
+  part,
   label,
   now,
   note,
@@ -289,7 +317,10 @@ function PageRow({
   move,
   selected,
   onSelect,
+  lifted = false,
+  onGrip,
 }: {
+  part: SitePart;
   label: string;
   /** The layout it has now. */
   now: string;
@@ -299,16 +330,27 @@ function PageRow({
   move?: ReactNode;
   selected: boolean;
   onSelect: () => void;
+  /** It is being dragged. */
+  lifted?: boolean;
+  /** Starts a drag. Parts that keep their place have none. */
+  onGrip?: (e: PointerEvent<HTMLElement>) => void;
 }) {
   const id = useId();
   return (
-    <li className="border-b border-rule last:border-b-0">
+    <li
+      data-row={part}
+      data-drag={onGrip && part}
+      className={cn(
+        "relative border-b border-rule bg-background last:border-b-0",
+        lifted && "z-10 shadow-card ring-1 ring-ink",
+      )}
+    >
       <button
         type="button"
         aria-expanded={selected}
         aria-controls={id}
         onClick={onSelect}
-        className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-ink/[0.03] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink aria-expanded:bg-ink aria-expanded:text-background"
+        className="flex min-h-12 w-full scroll-mt-20 items-center gap-3 py-2 pr-3 pl-10 text-left transition-colors hover:bg-ink/[0.03] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink aria-expanded:bg-ink aria-expanded:text-background"
       >
         <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4">
           <span className="text-small font-semibold">{label}</span>
@@ -316,7 +358,22 @@ function PageRow({
         </span>
         <SlidersHorizontalIcon className="size-4 shrink-0" aria-hidden />
       </button>
-      {note && <p className={cn("px-3 pb-2.5 text-caption text-slate", selected && "pt-3")}>{note}</p>}
+      {onGrip && (
+        // For pointers only: the row's Move buttons do the same from the keyboard.
+        <span
+          aria-hidden
+          data-grip
+          title="Drag to move"
+          onPointerDown={onGrip}
+          className={cn(
+            "absolute top-0 left-0 flex h-12 w-10 cursor-grab touch-none items-center justify-center select-none active:cursor-grabbing",
+            selected ? "text-background" : "text-slate hover:text-ink",
+          )}
+        >
+          <GripVerticalIcon className="size-4" />
+        </span>
+      )}
+      {note && <p className={cn("pr-3 pb-2.5 pl-10 text-caption text-slate", selected && "pt-3")}>{note}</p>}
       <div id={id} hidden={!selected}>
         {selected && (
           <div className="flex flex-col gap-5 border-b border-rule px-3 py-4 last:border-b-0">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { profileDataSchema, SECTION_KEYS, SECTION_LAYOUTS, type ProfileData, type SectionKey } from "./schema";
-import { dateRange, displayCompany, hasContent, onSite, visibleProfile } from "./views";
+import { addableTo, dateRange, displayCompany, hasContent, onSite, visibleProfile } from "./views";
 
 const data = profileDataSchema.parse({
   basics: { name: "Ananya Rao", phone: "+91 98765 43210", showPhone: false },
@@ -133,6 +133,22 @@ describe("onSite", () => {
     expect(onSite(site(["services"], { services }), "services", "client")).toBe("shown");
     const projects = [{ id: "p1", title: "Secret", confidential: true }];
     expect(onSite(site(["projects"], { projects }), "projects", "recruiter")).toBe("confidential");
+  });
+});
+
+describe("addableTo", () => {
+  it("offers what the page lacks: hidden, empty, or left out of this view", () => {
+    const services = [{ id: "s1", name: "Audit" }];
+    const page = withSite(profileDataSchema.parse({ ...data, services }), ["experience", "services", "writing"]);
+    expect(addableTo(page, "recruiter")).toEqual(expect.arrayContaining(["services", "writing", "skills", "faq"]));
+    expect(addableTo(page, "recruiter")).not.toContain("experience");
+    expect(addableTo(page, "client")).not.toContain("services");
+  });
+  it("leaves out a section readers couldn't see anyway", () => {
+    const projects = [{ id: "p1", title: "Secret", confidential: true }];
+    expect(addableTo(withSite(profileDataSchema.parse({ ...data, projects }), []), "recruiter")).not.toContain(
+      "projects",
+    );
   });
 });
 

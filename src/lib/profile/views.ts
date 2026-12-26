@@ -76,6 +76,17 @@ export function onSite(data: ProfileData, key: SectionKey, publicView: ViewKey):
   return hasContent(visibleProfile(data, publicView).data, key) ? "shown" : "confidential";
 }
 
+/**
+ * The sections a view of the page doesn't show, which can be put on it. One whose content is all confidential
+ * is left out: adding it would show nothing.
+ */
+export function addableTo(data: ProfileData, view: ViewKey): SectionKey[] {
+  const page = visibleProfile(data, view);
+  return data.site.sections
+    .map((s) => s.key)
+    .filter((k) => !page.sections.includes(k) && hasContent(page.data, k) === hasContent(data, k));
+}
+
 /** Shows a section in one view of the site. */
 export const showInView = (views: ProfileData["views"], view: keyof ProfileData["views"], key: SectionKey) => ({
   ...views,

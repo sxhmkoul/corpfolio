@@ -4,6 +4,7 @@ import { FileTextIcon, LoaderCircleIcon } from "lucide-react";
 import { useEffect, useId, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { clearClaim } from "@/lib/client/claim";
+import { MAX_PDF_BYTES, PDF_TOO_BIG } from "@/lib/import/schema";
 import { finishImportStep, importResume } from "../actions";
 import { SetupSteps } from "./steps";
 
@@ -58,14 +59,16 @@ export function ImportStep({ available }: { available: boolean }) {
               accept="application/pdf,.pdf"
               aria-describedby={`${inputId}-notice ${inputId}-hint`}
               onChange={(e) => {
-                setFile(e.target.files?.[0] ?? null);
-                setError(null);
+                const chosen = e.target.files?.[0] ?? null;
+                const tooBig = chosen !== null && chosen.size > MAX_PDF_BYTES;
+                setFile(tooBig ? null : chosen);
+                setError(tooBig ? PDF_TOO_BIG : null);
                 setEmpty(false);
               }}
               className="mt-1.5 block w-full border border-input bg-card text-body file:mr-3 file:border-0 file:border-r file:border-input file:bg-mist file:px-3 file:py-2 file:text-small file:font-semibold"
             />
             <p id={`${inputId}-hint`} className="mt-1.5 text-caption text-slate">
-              A PDF up to 10 MB.
+              A PDF up to 4 MB.
             </p>
           </div>
 

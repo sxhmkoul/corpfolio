@@ -109,8 +109,8 @@ describe("importRefusal", () => {
   it("says import is unavailable when no API key is configured", () => {
     expect(importRefusal({ ...go, available: false })).toMatch(/isn't set up/);
   });
-  it("refuses a 12 MB file without reading it", () => {
-    expect(importRefusal({ ...go, size: 12 * 1024 * 1024, bytes: null })).toMatch(/up to 10 MB/);
+  it("refuses a 5 MB file without reading it", () => {
+    expect(importRefusal({ ...go, size: 5 * 1024 * 1024, bytes: null })).toMatch(/up to 4 MB/);
   });
   it("refuses a JPEG named .pdf", () => {
     const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 0]);
