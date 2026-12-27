@@ -7,7 +7,8 @@ import type { Project } from "@/lib/profile/schema";
 import { cn } from "@/lib/utils";
 import { captureProject } from "../actions";
 import { CaptureButton, useCapture } from "./capture-controls";
-import { TagsField, TextArea, TextField, Toggle, type ItemUpdate } from "./fields";
+import { TextArea, TextField, Toggle, type ItemUpdate } from "./fields";
+import { TagsField } from "./tags-field";
 import { KindPicker } from "./kind-picker";
 import { ImageField, ImageListField } from "./media-fields";
 

@@ -7,6 +7,7 @@ import {
   choiceInUse,
   chosenLook,
   firstChoice,
+  firstSite,
   LOOK_VERSIONS,
   makeLook,
   PALETTES,
@@ -87,6 +88,32 @@ describe("makeLook", () => {
 
   it("changes recipe when asked for another", () => {
     for (const seed of seeds) expect(makeLook(sampleProfile, seed, "poster").recipe).not.toBe("poster");
+  });
+});
+
+describe("firstSite", () => {
+  const empty = profileDataSchema.parse({ basics: { name: "Meera Iyer" } });
+  const shown = (d: ProfileData) => d.site.sections.filter((s) => !s.hidden).map((s) => s.key);
+
+  it("opens on a sculpture whatever the owner has, and is a site that can be stored", () => {
+    for (const owner of seeds.slice(0, 60)) {
+      const { data } = firstSite(empty, owner);
+      expect(data.site.hero.layout).toBe("stage");
+      expect(data.site.art).not.toBe("none");
+      expect(profileDataSchema.parse(data)).toEqual(data);
+    }
+  });
+
+  it("rarely gives two owners the same first site", () => {
+    const made = seeds.map((owner) => JSON.stringify(firstSite(empty, owner)));
+    expect(new Set(made).size).toBeGreaterThan(seeds.length * 0.9);
+  });
+
+  it("shows whatever a résumé filled in, with contact last", () => {
+    const order = ["highlights", "projects", "experience", "services", "testimonials", "skills"];
+    expect(shown(firstSite(empty, "a").data)).toEqual([...order, "contact"]);
+    const imported = profileDataSchema.parse({ ...empty, education: [{ id: "e", school: "NID", degree: "M.Des" }] });
+    expect(shown(firstSite(imported, "a").data)).toEqual([...order, "education", "contact"]);
   });
 });
 

@@ -5,11 +5,12 @@ import { SiteMenu } from "../site-menu";
 import type { SiteContext } from "../types";
 import { cn } from "@/lib/utils";
 import { display, frame, SiteButton } from "../ui";
+import { drawn } from "./hero";
 
 /**
  * Always present: the owner's name, the sections on this page, and the quickest way to reach them.
  * bar: one line, with a menu on phones. band: the same on a solid, inverted band. index: every section in its
- * own ruled cell.
+ * own ruled cell. over: the bar without its line, lying over the introduction when that has a sculpture behind it.
  */
 export function SiteHeader({ ctx, layout }: { ctx: SiteContext; layout: HeaderLayout }) {
   const { data, sections } = ctx.profile;
@@ -53,12 +54,17 @@ export function SiteHeader({ ctx, layout }: { ctx: SiteContext; layout: HeaderLa
       </header>
     );
   }
+  const above = layout === "over" && drawn(ctx) === "stage";
   return (
     <header
       data-section="header"
       data-layout={layout}
-      data-surface={layout === "band" ? "invert" : "plain"}
-      className={cn("relative z-10", layout !== "band" && "border-b border-(--site-rule)")}
+      data-surface={layout === "band" ? "invert" : above ? data.site.hero.surface : "plain"}
+      className={cn(
+        "relative z-10",
+        layout === "bar" && "border-b border-(--site-rule)",
+        above && "absolute inset-x-0 top-0 bg-transparent",
+      )}
     >
       <div className={`${frame} flex items-center justify-between gap-6 py-4`}>
         {name}

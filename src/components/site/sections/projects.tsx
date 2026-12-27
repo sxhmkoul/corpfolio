@@ -1,8 +1,10 @@
 import type { SectionProps } from "../types";
+import { coverFor } from "../artwork";
 import { tileImage } from "../project-media";
 import {
   CaseStudy,
   ProjectStory,
+  ProjectCover,
   ProjectMeta,
   ProjectPicture,
   ProjectThumb,
@@ -25,15 +27,22 @@ export function Projects({ ctx, layout }: SectionProps) {
     const [lead, ...rest] = projects;
     if (!lead) return null;
     const columns = evenColumns(rest.length);
+    const cover = tileImage(lead) ? null : coverFor(ctx, 0);
     return (
       <div className="flex flex-col gap-16">
         <article data-part="tile" className="flex flex-col gap-6">
-          <ProjectPicture p={lead} sizes="(min-width: 80rem) 80rem, 100vw" className="aspect-[16/9]" />
+          {cover ? (
+            <ProjectCover p={lead} cover={cover} large className="aspect-[4/3] sm:aspect-[16/9]" />
+          ) : (
+            <ProjectPicture p={lead} sizes="(min-width: 80rem) 80rem, 100vw" className="aspect-[16/9]" />
+          )}
           <div className="grid gap-4 md:grid-cols-2 md:gap-12">
             <div className="flex flex-col gap-3">
-              <h3 className={`${display} text-[clamp(1.9rem,4.4vw,3.25rem)] leading-[1.02] text-balance`}>
-                {lead.title}
-              </h3>
+              {!cover && (
+                <h3 className={`${display} text-[clamp(1.9rem,4.4vw,3.25rem)] leading-[1.02] text-balance`}>
+                  {lead.title}
+                </h3>
+              )}
               <ProjectMeta p={lead} />
               <Tags p={lead} />
             </div>
@@ -49,7 +58,12 @@ export function Projects({ ctx, layout }: SectionProps) {
             )}
           >
             {rest.map((p, i) => (
-              <ProjectTile key={p.id} p={p} wide={columns === 2 && rest.length % 2 === 1 && i === rest.length - 1} />
+              <ProjectTile
+                key={p.id}
+                p={p}
+                cover={coverFor(ctx, i + 1)}
+                wide={columns === 2 && rest.length % 2 === 1 && i === rest.length - 1}
+              />
             ))}
           </div>
         )}
@@ -86,13 +100,13 @@ export function Projects({ ctx, layout }: SectionProps) {
         aria-label="Projects, in a row that scrolls sideways"
         className="flex snap-x snap-proximity gap-6 overflow-x-auto pb-5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--site-ink)"
       >
-        {projects.map((p) => (
+        {projects.map((p, i) => (
           <li
             key={p.id}
             data-part="tile"
             className="flex w-[min(80vw,26rem)] shrink-0 snap-start [scroll-margin-inline:0.25rem] flex-col gap-4"
           >
-            <ProjectThumb p={p} className="aspect-[4/3]" />
+            <ProjectThumb p={p} cover={coverFor(ctx, i)} className="aspect-[4/3]" />
             <div className="flex flex-col gap-2">
               <h3 className="text-[1.3rem] leading-snug font-semibold">{p.title}</h3>
               <ProjectMeta p={p} />
@@ -106,23 +120,30 @@ export function Projects({ ctx, layout }: SectionProps) {
   if (layout === "showcase") {
     return (
       <div data-items="" className="flex flex-col gap-16">
-        {projects.map((p) => (
-          <article
-            key={p.id}
-            className={
-              tileImage(p)
-                ? "grid items-start gap-8 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] md:gap-12"
-                : "grid items-start gap-8 border-t border-(--site-ink) pt-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] md:gap-12"
-            }
-          >
-            <ProjectPicture p={p} className="aspect-[16/10]" />
-            <div className="flex flex-col gap-4">
-              <h3 className={`${display} text-[clamp(1.5rem,3vw,2.1rem)] leading-[1.1]`}>{p.title}</h3>
-              <ProjectMeta p={p} />
-              <CaseStudy p={p} compact />
-            </div>
-          </article>
-        ))}
+        {projects.map((p, i) => {
+          const cover = tileImage(p) ? null : coverFor(ctx, i);
+          return (
+            <article
+              key={p.id}
+              className={
+                tileImage(p) || cover
+                  ? "grid items-start gap-8 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] md:gap-12"
+                  : "grid items-start gap-8 border-t border-(--site-ink) pt-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] md:gap-12"
+              }
+            >
+              {cover ? (
+                <ProjectCover p={p} cover={cover} large className="aspect-[16/10]" />
+              ) : (
+                <ProjectPicture p={p} className="aspect-[16/10]" />
+              )}
+              <div className="flex flex-col gap-4">
+                {!cover && <h3 className={`${display} text-[clamp(1.5rem,3vw,2.1rem)] leading-[1.1]`}>{p.title}</h3>}
+                <ProjectMeta p={p} />
+                <CaseStudy p={p} compact />
+              </div>
+            </article>
+          );
+        })}
       </div>
     );
   }
@@ -147,7 +168,12 @@ export function Projects({ ctx, layout }: SectionProps) {
     <div data-items="" className="grid gap-x-10 gap-y-14 has-[details[open]]:items-start sm:grid-cols-2">
       {projects.map((p, i) => (
         // An odd one out takes the whole last row instead of leaving a hole beside it.
-        <ProjectTile key={p.id} p={p} wide={projects.length % 2 === 1 && i === projects.length - 1} />
+        <ProjectTile
+          key={p.id}
+          p={p}
+          cover={coverFor(ctx, i)}
+          wide={projects.length % 2 === 1 && i === projects.length - 1}
+        />
       ))}
     </div>
   );

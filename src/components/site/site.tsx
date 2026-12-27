@@ -11,7 +11,7 @@ import { Hero } from "./sections/hero";
 import { OwnerStyle } from "./owner-style";
 import { siteFontClasses } from "./site-fonts";
 import { SiteMotion } from "./site-motion";
-import { mutedVar, resolveTheme } from "./themes";
+import { mutedVar, resolveTheme, tonesOf } from "./themes";
 import type { SiteContext } from "./types";
 
 /**
@@ -25,8 +25,9 @@ export function Site({
   cssOffHref,
   only,
   samples,
+  still = false,
   ...rest
-}: SiteContext & {
+}: Omit<SiteContext, "art" | "cardCaption"> & {
   theme: TemplateKey;
   /** The owner's sanitised CSS, or null when the page should not serve it. */
   ownerCss?: string | null;
@@ -36,14 +37,19 @@ export function Site({
   only?: SitePart;
   /** Sections holding sample content, in the editor's preview only. A note above each one says so. */
   samples?: readonly SectionKey[];
+  /** The introduction doesn't play as the page opens. For the editor's preview, which reloads at every save. */
+  still?: boolean;
 }) {
   const t = resolveTheme(theme, rest.profile.data.design);
+  const vars = t.vars as Record<string, string>;
+  const { site } = rest.profile.data;
+  const art = site.art === "none" ? null : { key: site.art, tones: tonesOf(vars) };
   // The card's hint line takes its colour from the resolved theme, not a variable, so owner CSS can't restyle it.
   const on = (surface: string): SiteContext => ({
     ...rest,
-    cardCaption: (t.vars as Record<string, string>)[mutedVar(surface)],
+    art,
+    cardCaption: vars[mutedVar(surface)],
   });
-  const { site } = rest.profile.data;
   const ctx = on("plain");
   const shows = (part: SitePart) => !only || only === part;
   const sections = rest.profile.sections.flatMap(
@@ -75,6 +81,7 @@ export function Site({
       <div className="isolate overflow-x-clip [contain:paint]">
         <div
           data-site-root
+          data-still={still ? "" : undefined}
           className={cn(
             // Owner-typed text can hold long unbroken strings (emails, URLs): wrap them instead of
             // pushing the page sideways on a phone.
@@ -98,8 +105,8 @@ export function Site({
                 <SectionFrame
                   section={section}
                   heading={sectionHeading(rest.profile.data, section.key)}
-                  before={i === 0 ? site.hero.surface : surfaceOf(sections[i - 1]!)}
-                  ctx={on(surfaceOf(section))}
+                  before={i === 0 ? site.hero.surface : surfaceOf(sections[i - 1]!, art)}
+                  ctx={on(surfaceOf(section, art))}
                 />
               </Fragment>
             ))}

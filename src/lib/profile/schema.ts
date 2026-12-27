@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { capturableUrl, githubRepo } from "@/lib/capture/address";
 import {
+  ARTWORKS,
   FOOTER_LAYOUTS,
   HEADER_LAYOUTS,
+  HERO_ENTER,
   HERO_LAYOUTS,
   HERO_SURFACES,
   SECTION_STYLE,
@@ -97,8 +99,8 @@ export const SECTION_LAYOUTS = {
   experience: ["timeline", "compact", "roles", "companies"],
   highlights: ["stats", "inline", "counter"],
   services: ["cards", "list"],
-  testimonials: ["quotes", "grid"],
-  skills: ["tags", "columns"],
+  testimonials: ["quotes", "grid", "wall"],
+  skills: ["tags", "columns", "wall"],
   writing: ["cards", "list"],
   education: ["list", "compact"],
   certifications: ["list", "compact"],
@@ -146,6 +148,7 @@ export const LAYOUT_LABELS: Record<string, string> = {
   statement: "Large",
   accordion: "Fold open",
   open: "All open",
+  wall: "Set large",
 };
 
 export const VIEW_KEYS = ["recruiter", "client"] as const;
@@ -439,6 +442,7 @@ const heroObject = z.object({
   layout: z.enum(keysOf(HERO_LAYOUTS)).default("standard").catch("standard"),
   surface: z.enum(HERO_SURFACES).default("plain").catch("plain"),
   space: sectionStyleShape.space,
+  enter: z.enum(keysOf(HERO_ENTER)).default("none").catch("none"),
   /** The owner's photo, or the picture a cover introduction shows. */
   image: mediaKey.catch(""),
 });
@@ -450,6 +454,11 @@ const siteSchema = z
     header: headerSchema,
     hero: heroSchema,
     footer: footerSchema,
+    /** The sculpture the site wears: in its introduction, behind sections, and on projects with no picture. */
+    art: z
+      .enum(["none", ...keysOf(ARTWORKS)])
+      .default("none")
+      .catch("none"),
     sections: z.array(z.unknown()).default([]),
   })
   .transform(({ sections, ...frame }) => ({
@@ -759,6 +768,7 @@ export const RESERVED_USERNAMES = new Set([
   "media",
   "opengraph-image",
   "twitter-image",
+  "art",
 ]);
 
 export const usernameSchema = z

@@ -14,7 +14,7 @@ export default function NotFound() {
           <Link href="/" className={buttonVariants({ size: "lg" })}>
             Make your own profile
           </Link>
-          <Link href="/demo/minimal" className={buttonVariants({ size: "lg", variant: "outline" })}>
+          <Link href="/demo/monument" className={buttonVariants({ size: "lg", variant: "outline" })}>
             See an example
           </Link>
         </>

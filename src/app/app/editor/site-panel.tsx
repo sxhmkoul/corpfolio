@@ -24,20 +24,18 @@ import {
 import { cn } from "@/lib/utils";
 import { hasContent } from "@/lib/profile/views";
 import { FOOTER_LAYOUTS, HEADER_LAYOUTS, HERO_LAYOUTS, STYLE_OPTIONS } from "@/lib/profile/site-options";
-import type { SitePart } from "@/lib/profile/library";
+import { withHeroLayout, type SitePart } from "@/lib/profile/library";
 import { groupFor } from "./groups";
 import { CustomCssPanel } from "./custom-css-panel";
 import { HeroDesign } from "./hero-design";
 import { SectionDesign } from "./section-design";
-import { ThemeEditor } from "./theme-editor";
 import { useDragRows } from "./use-drag-rows";
 import type { usePageParts } from "./use-page-parts";
 
 type Site = ProfileData["site"];
 
 /**
- * The Site panel: the look and theme (ThemeEditor), then the page from top to bottom: header, introduction,
- * the sections in order, footer. Each has a design of its own. Sections are dragged into order by their grips;
+ * The page from top to bottom: header, introduction, the sections in order, footer. Each has a design of its own. Sections are dragged into order by their grips;
  * each also has buttons that move it, for the keyboard and anyone who can't drag (KTD10).
  */
 export function SitePanel({
@@ -45,7 +43,6 @@ export function SitePanel({
   onSite,
   onShow,
   parts,
-  theme,
   customCss,
 }: {
   data: ProfileData;
@@ -55,7 +52,6 @@ export function SitePanel({
   onShow: (part: SitePart, play?: boolean) => void;
   /** Which part is open, and the ways to add, move and hide sections. The preview uses the same ones. */
   parts: Pick<ReturnType<typeof usePageParts>, "selected" | "select" | "add" | "move" | "step" | "hide">;
-  theme: ComponentProps<typeof ThemeEditor>;
   customCss: ComponentProps<typeof CustomCssPanel>;
 }) {
   // One part is open at a time, so the page reads as a list and not as fifty controls.
@@ -96,15 +92,8 @@ export function SitePanel({
 
   return (
     <div className="flex flex-col gap-8">
-      <ThemeEditor {...theme} />
-
       <div>
-        <h3 className="text-small font-semibold">Page</h3>
-        <p className="mt-0.5 text-caption text-slate">
-          In the order readers see it. Choose a part to change its design, or drag its grip to move it. Sections with
-          nothing in them yet stay off your site.
-        </p>
-        <ol ref={list} className="relative mt-3 flex flex-col border border-rule bg-background">
+        <ol ref={list} className="relative flex flex-col border border-rule bg-background">
           {drag && <li aria-hidden data-slot-open className="absolute inset-x-0 bg-ink/10" style={drag.slot} />}
           <PageRow label="Header" now={HEADER_LAYOUTS[header.layout]} {...row("header")}>
             <LayoutSelect
@@ -125,9 +114,13 @@ export function SitePanel({
               <>
                 <HeroDesign
                   data={data}
+                  onLayout={(layout) => {
+                    onSite((site) => withHeroLayout(site, layout));
+                    onShow("hero", true);
+                  }}
                   onChange={(patch) => {
                     onSite((site) => ({ ...site, hero: { ...site.hero, ...patch } }));
-                    onShow("hero");
+                    onShow("hero", patch.enter !== undefined && patch.enter !== "none");
                   }}
                 />
                 <SeeAll part="hero" />
@@ -165,6 +158,7 @@ export function SitePanel({
                   <>
                     <SectionDesign
                       section={s}
+                      sculpture={data.site.art !== "none"}
                       onChange={(patch) => set(s.key, patch)}
                       onApplyToAll={() => applyToAll(s)}
                     />

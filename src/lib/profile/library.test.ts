@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { mediaUrl } from "@/lib/media/url";
 import {
   choosePart,
+  withArt,
+  withHeroLayout,
   layoutNow,
   parsePartChoice,
   PART_GROUPS,
@@ -12,6 +14,7 @@ import {
   withSample,
   withSampleWork,
 } from "./library";
+import { ARTWORKS, keysOf } from "./site-options";
 import { profileDataSchema, SECTION_KEYS, SECTION_LAYOUTS } from "./schema";
 import { hasContent, visibleProfile } from "./views";
 
@@ -103,5 +106,28 @@ describe("the library's section designs", () => {
     for (const bad of [null, {}, { part: "faq", layout: "poster" }, { part: "constructor", layout: "x" }, { part: 1 }])
       expect(parsePartChoice(bad)).toBeNull();
     expect(parsePartChoice({ part: "faq", layout: "open", extra: 1 })).toEqual({ part: "faq", layout: "open" });
+  });
+});
+
+describe("sculptures", () => {
+  const { site } = profileDataSchema.parse({});
+
+  it("come with every picture the page asks for", () => {
+    for (const art of keysOf(ARTWORKS)) {
+      const files = ["dark", "pale"].flatMap((tone) =>
+        ["key", "fill"].flatMap((lamp) => [800, 1600].map((w) => `${art}-${tone}-${lamp}-${w}.webp`)),
+      );
+      for (const file of [...files, `${art}-thumb.webp`]) expect(existsSync(join("public/art", file)), file).toBe(true);
+    }
+  });
+
+  it("show as soon as one is chosen, and never leave the introduction that needs one empty", () => {
+    const first = withArt(site, "fins");
+    expect(first).toMatchObject({ art: "fins", hero: { layout: "stage" } });
+    // Later choices leave the introduction the owner has picked since.
+    expect(withArt(withHeroLayout(first, "poster"), "cut")).toMatchObject({ art: "cut", hero: { layout: "poster" } });
+    expect(withHeroLayout(site, "stage").art).toBe("stack");
+    expect(withHeroLayout(first, "stage").art).toBe("fins");
+    expect(withHeroLayout(site, "poster").art).toBe("none");
   });
 });

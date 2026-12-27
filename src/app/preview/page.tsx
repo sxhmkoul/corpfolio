@@ -41,6 +41,7 @@ async function Preview({ searchParams }: PageProps<"/preview">) {
     <>
       <PreviewBridge />
       <Site
+        still={query.edit === "1"}
         theme={p.template}
         profile={profile}
         samples={samples}

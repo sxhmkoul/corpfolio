@@ -1,6 +1,7 @@
 import { mediaUrl } from "@/lib/media/url";
 import type { SectionKey, SiteSection } from "@/lib/profile/schema";
 import { cn } from "@/lib/utils";
+import { Artwork } from "./artwork";
 import { fitStyle, fitWithin } from "./fit-name";
 import { ProjectImage } from "./project-image";
 import { SECTIONS } from "./registry";
@@ -14,8 +15,9 @@ const HEADING: Record<SiteSection["heading"], string> = {
   quiet: `${display} mb-(--site-heading-gap) text-[clamp(1.3rem,2vw,1.5rem)] leading-tight`,
 };
 
-/** A picture's own colours only apply once there is a picture; until then the section stays plain. */
-export const surfaceOf = (s: SiteSection) => (s.surface === "image" && !s.image ? "plain" : s.surface);
+/** A background that shows a picture or a sculpture needs one; until then the section stays plain. */
+export const surfaceOf = (s: SiteSection, art: SiteContext["art"]) =>
+  (s.surface === "image" && !s.image) || (s.surface === "art" && !art) ? "plain" : s.surface;
 
 /**
  * One section of the site: a full-width band with the background, spacing, divider, heading and movement
@@ -35,7 +37,7 @@ export function SectionFrame({
 }) {
   const key: SectionKey = section.key;
   const Section = SECTIONS[key];
-  const surface = surfaceOf(section);
+  const surface = surfaceOf(section, ctx.art);
   return (
     <section
       id={key}
@@ -54,6 +56,11 @@ export function SectionFrame({
         <div aria-hidden className="absolute inset-0 overflow-hidden">
           <ProjectImage src={mediaUrl(section.image)} alt="" fallback={null} />
           <div className="absolute inset-0 bg-black/70" />
+        </div>
+      )}
+      {surface === "art" && ctx.art && (
+        <div aria-hidden className="site-backdrop">
+          <Artwork art={ctx.art.key} tone={ctx.art.tones.art} sizes="(min-width: 48rem) 60rem, 130vw" />
         </div>
       )}
       <div

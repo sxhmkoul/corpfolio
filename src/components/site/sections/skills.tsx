@@ -1,7 +1,11 @@
 import type { SectionProps } from "../types";
-import { Tag } from "../ui";
+import { cn } from "@/lib/utils";
+import { display, muted, Tag } from "../ui";
 
-/** tags: each skill as a label. columns: a plain list in columns, for long lists. */
+/**
+ * tags: each skill as a label. columns: a plain list in columns, for long lists. wall: every skill set large, run
+ * together like a sentence.
+ */
 export function Skills({ ctx, layout }: SectionProps) {
   const skills = ctx.profile.data.skills;
   if (layout === "columns") {
@@ -10,6 +14,24 @@ export function Skills({ ctx, layout }: SectionProps) {
         {skills.map((s) => (
           <li key={s} className="break-inside-avoid">
             {s}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  if (layout === "wall") {
+    return (
+      <ul
+        className={cn(
+          display,
+          "site-wall leading-[1.12] text-pretty",
+          skills.length > 18 ? "text-[clamp(1.4rem,3vw,2.25rem)]" : "text-[clamp(1.75rem,5vw,3.75rem)]",
+        )}
+      >
+        {skills.map((s, i) => (
+          <li key={s} className="inline">
+            {s}
+            {i < skills.length - 1 && <span className={muted}>, </span>}
           </li>
         ))}
       </ul>

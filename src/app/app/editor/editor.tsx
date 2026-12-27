@@ -30,7 +30,6 @@ import {
   LinesField,
   ListEditor,
   Select,
-  TagsField,
   TextArea,
   TextField,
   Toggle,
@@ -61,9 +60,11 @@ import { EDITOR_SETS, type EditorSet } from "./groups";
 import { PreviewFrame } from "./preview-frame";
 import { SetupChecklist } from "./setup-checklist";
 import { applyArrangement, arrangementOf, makeLook, type Arrangement } from "@/lib/profile/looks";
+import { withArt } from "@/lib/profile/library";
 import type { SiteLook } from "@/lib/profile/site-look";
 import { latestLibraryChange } from "../library/library-change";
 import { openGroup, SitePanel } from "./site-panel";
+import { ThemeEditor } from "./theme-editor";
 import {
   BookingFields,
   CompareFields,
@@ -73,6 +74,7 @@ import {
   NowFields,
   VideoFields,
 } from "./widget-editors";
+import { TagsField } from "./tags-field";
 import { WritingFields } from "./writing-editor";
 import { useAutosave, type SaveState } from "./use-autosave";
 import { usePageParts } from "./use-page-parts";
@@ -240,6 +242,103 @@ export function Editor({
         <EditorNav />
 
         <div className="flex flex-col gap-10">
+          <GroupSet id="design">
+            <Group
+              id="group-look"
+              title="Look"
+              hint="Your words, pictures and section order stay as they are."
+              defaultOpen
+            >
+              <ThemeEditor
+                key={revision}
+                look={look}
+                onLook={setLook}
+                onTry={tryLook}
+                art={data.site.art}
+                onArt={(art) => {
+                  setData((d) => ({ ...d, site: withArt(d.site, art) }));
+                  showPart("hero", true);
+                }}
+              />
+            </Group>
+            <Group
+              id="group-site"
+              title="Page layout"
+              meta={`${data.site.sections.filter((s) => !s.hidden).length} sections`}
+              hint="In the order readers see it. Choose a part to change its design, or drag its grip to move it. Sections with nothing in them yet stay off your site."
+            >
+              <SitePanel
+                data={data}
+                onSite={(change) => setData((d) => ({ ...d, site: change(d.site) }))}
+                onShow={showPart}
+                parts={parts}
+                customCss={{
+                  initial: initial.customCss,
+                  allowed: customCssAllowed,
+                  siteHref: published ? `/${username}?css=off` : "/preview?css=off",
+                  onCss: postCss,
+                }}
+              />
+            </Group>
+            <Group
+              id="group-views"
+              title="What each view shows"
+              hint="Recruiters and clients want different things. Pick the sections for each. Empty sections are hidden automatically."
+            >
+              {emptyViews.length > 0 && (
+                <p role="status" className="rounded-md border border-signal-edge bg-signal-wash px-3 py-2.5 text-small">
+                  {emptyViews.map((v) => VIEW_LABELS[v]).join(" and ")} {emptyViews.length > 1 ? "show" : "shows"} only
+                  your name and contact details: none of the sections ticked for {emptyViews.length > 1 ? "them" : "it"}{" "}
+                  have anything in them yet.
+                </p>
+              )}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-small">
+                  <thead>
+                    <tr className="text-slate">
+                      <th className="py-2 pr-4 font-normal">Section</th>
+                      {VIEW_KEYS.map((v) => (
+                        <th key={v} className="px-2 py-2 text-center font-normal">
+                          {VIEW_LABELS[v]}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-rule border-t border-rule">
+                    {SECTION_KEYS.map((key) => (
+                      <tr key={key}>
+                        <td className="py-2.5 pr-4">{SECTION_LABELS[key]}</td>
+                        {VIEW_KEYS.map((v) => {
+                          const on = !data.views[v].hidden.includes(key);
+                          return (
+                            <td key={v} className="px-2 py-2.5 text-center">
+                              <input
+                                type="checkbox"
+                                checked={on}
+                                aria-label={`${SECTION_LABELS[key]} in ${VIEW_LABELS[v]}`}
+                                className="size-5 accent-postbox"
+                                onChange={() =>
+                                  set("views", {
+                                    ...data.views,
+                                    [v]: {
+                                      hidden: on
+                                        ? [...data.views[v].hidden, key]
+                                        : data.views[v].hidden.filter((k) => k !== key),
+                                    },
+                                  })
+                                }
+                              />
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Group>
+          </GroupSet>
+
           <GroupSet id="essentials">
             <Group
               id="group-basics"
@@ -510,7 +609,13 @@ export function Editor({
             </Group>
             <Group id="group-skills" meta={meta("skills", count(data.skills, "skill"))} title="Skills">
               {siteNotice("skills")}
-              <TagsField label="Skills" value={data.skills} onChange={(v) => set("skills", v)} max={40} />
+              <TagsField
+                label="Skills"
+                value={data.skills}
+                onChange={(v) => set("skills", v)}
+                max={40}
+                hint="Put your strongest first. Click one to rename it, and drag it to move it."
+              />
             </Group>
             <Group
               id="group-education"
@@ -724,86 +829,6 @@ export function Editor({
               />
             </Group>
           </GroupSet>
-
-          <GroupSet id="design">
-            <Group
-              id="group-site"
-              title="Your site"
-              hint="How your whole site looks, then each part of the page on its own."
-            >
-              <SitePanel
-                key={revision}
-                data={data}
-                onSite={(change) => setData((d) => ({ ...d, site: change(d.site) }))}
-                onShow={showPart}
-                parts={parts}
-                theme={{ look, onLook: setLook, onTry: tryLook }}
-                customCss={{
-                  initial: initial.customCss,
-                  allowed: customCssAllowed,
-                  siteHref: published ? `/${username}?css=off` : "/preview?css=off",
-                  onCss: postCss,
-                }}
-              />
-            </Group>
-            <Group
-              id="group-views"
-              title="What each view shows"
-              hint="Recruiters and clients want different things. Pick the sections for each. Empty sections are hidden automatically."
-            >
-              {emptyViews.length > 0 && (
-                <p role="status" className="rounded-md border border-signal-edge bg-signal-wash px-3 py-2.5 text-small">
-                  {emptyViews.map((v) => VIEW_LABELS[v]).join(" and ")} {emptyViews.length > 1 ? "show" : "shows"} only
-                  your name and contact details: none of the sections ticked for {emptyViews.length > 1 ? "them" : "it"}{" "}
-                  have anything in them yet.
-                </p>
-              )}
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-small">
-                  <thead>
-                    <tr className="text-slate">
-                      <th className="py-2 pr-4 font-normal">Section</th>
-                      {VIEW_KEYS.map((v) => (
-                        <th key={v} className="px-2 py-2 text-center font-normal">
-                          {VIEW_LABELS[v]}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-rule border-t border-rule">
-                    {SECTION_KEYS.map((key) => (
-                      <tr key={key}>
-                        <td className="py-2.5 pr-4">{SECTION_LABELS[key]}</td>
-                        {VIEW_KEYS.map((v) => {
-                          const on = !data.views[v].hidden.includes(key);
-                          return (
-                            <td key={v} className="px-2 py-2.5 text-center">
-                              <input
-                                type="checkbox"
-                                checked={on}
-                                aria-label={`${SECTION_LABELS[key]} in ${VIEW_LABELS[v]}`}
-                                className="size-5 accent-postbox"
-                                onChange={() =>
-                                  set("views", {
-                                    ...data.views,
-                                    [v]: {
-                                      hidden: on
-                                        ? [...data.views[v].hidden, key]
-                                        : data.views[v].hidden.filter((k) => k !== key),
-                                    },
-                                  })
-                                }
-                              />
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Group>
-          </GroupSet>
         </div>
       </div>
 
@@ -843,7 +868,7 @@ export function Editor({
             box={preview.box}
             open={parts.adding?.open ?? false}
             at={parts.adding?.at}
-            options={addableTo(data, parts.view).filter((key) => !parts.trying.split(",").includes(key))}
+            options={addableTo(data, parts.view).filter((key) => !parts.tried.includes(key))}
             onChoose={parts.addHere}
             onClose={parts.stopAdding}
           />
@@ -853,7 +878,10 @@ export function Editor({
       <div className="fixed inset-x-0 bottom-0 z-10 border-t bg-background px-4 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:hidden">
         <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
           <SaveStatus state={save} onRetry={retryNow} />
-          <Link href="/preview?view=recruiter" className={buttonVariants({ variant: "outline" })}>
+          <Link
+            href={`/preview?view=recruiter&section=${parts.trying}`}
+            className={buttonVariants({ variant: "outline" })}
+          >
             Preview
           </Link>
         </div>

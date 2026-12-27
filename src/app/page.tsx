@@ -20,7 +20,7 @@ export default function Home() {
           </Link>
           <nav className="flex flex-wrap items-center gap-1 text-small">
             <Link
-              href="/demo/minimal"
+              href="/demo/monument"
               className="flex min-h-11 items-center border-b-2 border-transparent px-3 font-semibold text-on-ink-muted transition-colors hover:border-white hover:text-white"
             >
               Example
@@ -158,7 +158,7 @@ export default function Home() {
                   <Link href="/login" className={buttonVariants({ size: "xl" })}>
                     Create your profile
                   </Link>
-                  <Link href="/demo/studio" className={buttonVariants({ size: "xl", variant: "outline" })}>
+                  <Link href="/demo/monument" className={buttonVariants({ size: "xl", variant: "outline" })}>
                     See an example
                   </Link>
                 </div>

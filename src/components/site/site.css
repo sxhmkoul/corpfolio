@@ -50,6 +50,145 @@
   color: var(--site-ink);
 }
 
+/*
+ * Sculptures (artwork.tsx). Each lamp is a grey picture of its own light. A colour laid over the picture tints it,
+ * and the two lamps add up over the page's background, so a sculpture is always lit in the site's own colours. On a
+ * pale background the pictures hold shadow instead of light, and every step is the other way round.
+ */
+.site-art {
+  position: absolute;
+  aspect-ratio: 1;
+  isolation: isolate;
+  pointer-events: none;
+  background: var(--site-bg);
+  clip-path: inset(1px); /* blended layers leave a hairline where their edge falls between two pixels */
+}
+.site-art[data-fades] {
+  mask-image: linear-gradient(to right, transparent, #000 22%, #000 86%, transparent);
+}
+.site-lamp {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  background: #000;
+  mix-blend-mode: screen;
+}
+.site-lamp > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+.site-lamp[data-lamp="fill"] > img {
+  opacity: 0.85;
+}
+.site-lamp::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--site-ink);
+  mix-blend-mode: multiply;
+}
+.site-lamp[data-lamp="fill"]::after {
+  background: var(--site-accent);
+}
+[data-tone="pale"] > .site-lamp {
+  background: #fff;
+  mix-blend-mode: multiply;
+}
+[data-tone="pale"] > .site-lamp::after {
+  mix-blend-mode: screen;
+}
+/* Keeps the words over a sculpture readable, whatever it is lit with. */
+.site-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Behind an introduction. On a phone it stands above the name, on a wide screen beside and behind it. */
+[data-part="stage"] {
+  view-timeline: --site-stage block;
+}
+[data-part="stage"] > .site-art {
+  width: 124vw;
+  left: -8vw;
+  top: 2.25rem;
+}
+[data-part="stage"] > .site-scrim {
+  background:
+    linear-gradient(
+      to top,
+      var(--site-bg) 34%,
+      color-mix(in oklab, var(--site-bg) 72%, transparent) 46%,
+      transparent 64%
+    ),
+    linear-gradient(to bottom, var(--site-bg) 3rem, transparent 8.5rem);
+}
+@media (width >= 48rem) {
+  [data-part="stage"] > .site-art {
+    --size: min(72vw, 108svh, 74rem);
+    width: var(--size);
+    left: auto;
+    right: max(-4vw, calc((100% - 100rem) / 2));
+    top: calc(47% - var(--size) / 2);
+  }
+  [data-part="stage"] > .site-scrim {
+    background:
+      linear-gradient(
+        to top,
+        var(--site-bg) 6%,
+        color-mix(in oklab, var(--site-bg) 78%, transparent) 26%,
+        transparent 58%
+      ),
+      linear-gradient(to right, color-mix(in oklab, var(--site-bg) 70%, transparent), transparent 46%),
+      linear-gradient(to bottom, color-mix(in oklab, var(--site-bg) 88%, transparent) 4rem, transparent 11rem);
+  }
+}
+
+/* Behind a section, faint enough for ordinary text. */
+.site-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+}
+.site-backdrop > .site-art {
+  --size: max(130vw, 34rem);
+  width: var(--size);
+  right: -30vw;
+  top: calc(50% - var(--size) / 2);
+}
+.site-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to right, var(--site-bg) 12%, color-mix(in oklab, var(--site-bg) 66%, transparent) 70%),
+    linear-gradient(to bottom, var(--site-bg), transparent 45%, transparent 75%, var(--site-bg));
+}
+@media (width >= 48rem) {
+  .site-backdrop > .site-art {
+    --size: min(78vw, 72rem);
+    right: max(-6vw, calc((100% - 104rem) / 2));
+  }
+}
+
+/* On a cover, for a project with no picture. */
+[data-part="cover"] > .site-art {
+  height: 142%;
+  top: -21%;
+  right: -9%;
+}
+[data-part="cover"] > .site-scrim {
+  background: linear-gradient(
+    to right,
+    var(--site-bg) 22%,
+    color-mix(in oklab, var(--site-bg) 60%, transparent) 48%,
+    transparent 78%
+  );
+}
+
 /* Spacing multiplies the theme's own section space, so Airy and Compact still apply. */
 [data-space="tight"] {
   --site-space: 0.55;
@@ -183,6 +322,46 @@
   }
 }
 
+/* A sculpture on a cover turns to the other lamp under the pointer. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .site-cover .site-lamp > img {
+    transition:
+      opacity 700ms cubic-bezier(0.23, 1, 0.32, 1),
+      transform 900ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  :is(a, [data-part="tile"]):hover .site-lamp > img,
+  .site-cover:hover .site-lamp > img {
+    transform: scale(1.05);
+  }
+  :is(a, [data-part="tile"]):hover [data-lamp="key"] > img,
+  .site-cover:hover [data-lamp="key"] > img {
+    opacity: 0.4;
+  }
+  :is(a, [data-part="tile"]):hover [data-lamp="fill"] > img,
+  .site-cover:hover [data-lamp="fill"] > img {
+    opacity: 1;
+  }
+}
+
+/* Skills set large: pointing at one quietens the rest. */
+.site-wall > li {
+  transition: opacity 200ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .site-wall:hover > li:not(:hover) {
+    opacity: 0.38;
+  }
+}
+
+/* The words of a name rise out of the line they stand on. The mask leaves room for the tails of letters. */
+.site-word {
+  display: inline-block;
+  clip-path: inset(-0.3em -1em -0.16em);
+}
+.site-word > span {
+  display: inline-block;
+}
+
 /*
  * Movement. Everything is visible unless SiteMotion marks a section it has seen is still below the screen,
  * so no script, a failed script, print and reduced motion all show the finished page.
@@ -222,6 +401,108 @@
     opacity: 0;
     transform: translateY(1.75rem);
   }
+  /*
+   * Unfold: each piece arrives as the reader gets to it. A heading rises out of its line, a picture opens upwards
+   * while it settles back, and everything else lifts into place. SiteMotion marks the pieces, not the section.
+   */
+  [data-enter="unfold"] [data-motion="in"] {
+    --site-wait: calc(var(--site-turn, 0) * 90ms);
+    transition:
+      opacity 700ms var(--site-ease) var(--site-wait),
+      transform 900ms var(--site-ease) var(--site-wait),
+      clip-path 1100ms cubic-bezier(0.65, 0, 0.1, 1) var(--site-wait);
+  }
+  [data-enter="unfold"] [data-motion="in"] > :is(img, .site-art) {
+    transition: transform 1600ms var(--site-ease) var(--site-wait);
+  }
+  [data-enter="unfold"] [data-motion="wait"] {
+    opacity: 0;
+    transform: translateY(2.25rem);
+  }
+  [data-enter="unfold"] [data-part="heading"][data-motion="in"] {
+    clip-path: inset(-20% -5% -20% -5%);
+  }
+  [data-enter="unfold"] [data-part="heading"][data-motion="wait"] {
+    opacity: 1;
+    clip-path: inset(-20% -5% 100% -5%);
+    transform: translateY(85%);
+  }
+  [data-enter="unfold"] .site-cover[data-motion="in"] {
+    clip-path: inset(0);
+  }
+  [data-enter="unfold"] .site-cover[data-motion="wait"] {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(100% 0 0);
+  }
+  [data-enter="unfold"] .site-cover[data-motion="wait"] > :is(img, .site-art) {
+    transform: scale(1.22);
+  }
+
+  /* The introduction: the lamps come up one after the other, and the name rises in front of them. */
+  [data-enter="unveil"] .site-lamp {
+    animation: site-lamp-up 2000ms cubic-bezier(0.3, 0.1, 0.2, 1) 100ms both;
+  }
+  [data-enter="unveil"] [data-lamp="fill"] {
+    animation-delay: 700ms;
+  }
+  [data-enter="unveil"] .site-word > span {
+    animation: site-word-up 1000ms cubic-bezier(0.16, 1, 0.3, 1) calc(200ms + var(--i, 0) * 90ms) both;
+  }
+  [data-enter="unveil"] .site-after > * {
+    animation: site-after-up 800ms var(--site-ease, cubic-bezier(0.23, 1, 0.32, 1)) 650ms both;
+  }
+  [data-enter="unveil"] .site-after > :nth-child(2) {
+    animation-delay: 750ms;
+  }
+  /* Taking the animation off and putting it back plays it again: once its pictures arrive, or in the editor. */
+  [data-enter="unveil"][data-motion="wait"] :is(.site-lamp, .site-word > span, .site-after > *),
+  [data-still] [data-enter="unveil"]:not([data-motion]) :is(.site-lamp, .site-word > span, .site-after > *),
+  .site-art[data-lit="wait"] > .site-lamp {
+    animation: none;
+  }
+  .site-art[data-lit="wait"] > .site-lamp {
+    opacity: 0;
+  }
+
+  /* Movement tied to the scroll, in browsers that can. Elsewhere the page simply stands still. */
+  @supports (animation-timeline: view()) {
+    [data-part="stage"] > .site-art {
+      animation: site-drift linear both;
+      animation-timeline: --site-stage;
+      animation-range: exit;
+    }
+    .site-statement {
+      view-timeline: --site-statement block;
+    }
+    .site-statement > span {
+      animation: site-read linear both;
+      animation-timeline: --site-statement;
+      animation-range: cover calc(10% + var(--at) * 28%) cover calc(20% + var(--at) * 28%);
+    }
+    .site-backdrop .site-lamp {
+      animation: site-lamp-up linear both;
+      animation-timeline: view(block);
+      animation-range: entry 25% entry 85%;
+    }
+    .site-backdrop [data-lamp="fill"] {
+      animation-range: entry 50% cover 45%;
+    }
+  }
+  /* No pointer to carry the lamps, so the scroll does it. */
+  @media (pointer: coarse) {
+    @supports (animation-timeline: view()) {
+      [data-part="stage"] .site-lamp > img {
+        animation: site-lamp-down linear both;
+        animation-timeline: --site-stage;
+        animation-range: exit 0% exit 70%;
+      }
+      [data-part="stage"] [data-lamp="fill"] > img {
+        animation-name: site-lamp-full;
+      }
+    }
+  }
+
   [data-items] > :nth-child(2) {
     --site-step: 1;
   }
@@ -236,5 +517,43 @@
   }
   [data-items] > :nth-child(n + 6) {
     --site-step: 5;
+  }
+}
+
+@keyframes site-lamp-up {
+  from {
+    opacity: 0;
+    transform: scale(1.07);
+  }
+}
+@keyframes site-word-up {
+  from {
+    transform: translateY(112%);
+  }
+}
+@keyframes site-after-up {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+@keyframes site-drift {
+  to {
+    transform: translateY(15%) scale(1.07);
+  }
+}
+@keyframes site-read {
+  from {
+    opacity: 0.2;
+  }
+}
+@keyframes site-lamp-down {
+  to {
+    opacity: 0.35;
+  }
+}
+@keyframes site-lamp-full {
+  to {
+    opacity: 1;
   }
 }

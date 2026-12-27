@@ -47,6 +47,8 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       { source: "/:username/s/:token", headers: privateLinkHeaders },
       { source: "/:username/s/:token/:file*", headers: privateLinkHeaders },
+      // The sculptures: up to eight on a page, and a changed one gets a new name.
+      { source: "/art/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }] },
       { source: "/app/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
     ];
   },

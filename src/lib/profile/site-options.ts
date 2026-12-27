@@ -11,6 +11,7 @@ export const HEADER_LAYOUTS = {
   bar: "Bar",
   band: "Solid band",
   index: "Index",
+  over: "Over the introduction",
 } as const;
 export type HeaderLayout = keyof typeof HEADER_LAYOUTS;
 
@@ -22,8 +23,29 @@ export const HERO_LAYOUTS = {
   card: { label: "Business card", hint: "Your card as the centrepiece. Readers can turn it over." },
   strip: { label: "Work strip", hint: "A row of your projects right under your name." },
   resume: { label: "Fact sheet", hint: "Compact, like the top of a résumé." },
+  stage: { label: "Sculpture", hint: "Your name across a sculpture, lit in your own colours." },
 } as const;
 export type HeroLayout = keyof typeof HERO_LAYOUTS;
+
+/** How the introduction arrives when the page opens. */
+export const HERO_ENTER = { none: "None", unveil: "Unveil" } as const;
+
+/**
+ * Sculptures made for Corpfolio. Each is stored as light alone, one picture for each of two lamps, and the page
+ * colours the lamps with the owner's text and accent colours, so one sculpture never looks the same on two sites.
+ * The pictures are in public/art, for dark pages and for pale ones.
+ */
+export const ARTWORKS = {
+  stack: "Stack",
+  fins: "Fins",
+  gates: "Frames",
+  field: "Columns",
+  steps: "Stairs",
+  slabs: "Slabs",
+  cut: "Blocks",
+  arcade: "Arcade",
+} as const;
+export type ArtworkKey = keyof typeof ARTWORKS;
 
 export const FOOTER_LAYOUTS = {
   line: "One line",
@@ -36,7 +58,14 @@ export type FooterLayout = keyof typeof FOOTER_LAYOUTS;
 export const SECTION_STYLE = {
   surface: {
     label: "Background",
-    options: { plain: "Plain", tint: "Tinted", invert: "Inverted", accent: "Accent", image: "Your image" },
+    options: {
+      plain: "Plain",
+      tint: "Tinted",
+      invert: "Inverted",
+      accent: "Accent",
+      image: "Your image",
+      art: "Sculpture",
+    },
   },
   heading: {
     label: "Heading",
@@ -56,7 +85,14 @@ export const SECTION_STYLE = {
   },
   enter: {
     label: "Movement",
-    options: { none: "None", fade: "Fade in", rise: "Slide up", reveal: "Wipe open", stagger: "One by one" },
+    options: {
+      none: "None",
+      fade: "Fade in",
+      rise: "Slide up",
+      reveal: "Wipe open",
+      stagger: "One by one",
+      unfold: "Unfold",
+    },
   },
 } as const;
 export type StyleOption = keyof typeof SECTION_STYLE;

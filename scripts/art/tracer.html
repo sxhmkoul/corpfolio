@@ -1,0 +1,231 @@
+<!doctype html><canvas id="c"></canvas>
+<script type="module">
+  const VS = `#version 300 es
+in vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }`;
+  const FS = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uBoxes; uniform sampler2D uPrev;
+uniform int uCount, uFrame, uTone, uLight; uniform vec2 uRes; uniform vec3 uEye, uAt; uniform float uFov, uRough, uPower; uniform vec3 uLamp, uAim; uniform vec2 uHalf;
+out vec4 o;
+uint s;
+float rnd(){ s = s*747796405u + 2891336453u; uint w = ((s >> ((s>>28u)+4u)) ^ s)*277803737u; w = (w>>22u)^w; return float(w)/4294967296.; }
+const float PI = 3.14159265;
+float hash(vec3 p){ p = fract(p*.3183099+.1); p *= 17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float noise(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
+  return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float fbm(vec3 p){ float a=.5,r=0.; for(int i=0;i<5;i++){ r+=a*noise(p); p=p*2.03+7.1; a*=.5; } return r; }
+struct Hit { float t; vec3 n; int id; vec3 l; };
+mat3 rotOf(int i){ return mat3(texelFetch(uBoxes,ivec2(2,i),0).xyz, texelFetch(uBoxes,ivec2(3,i),0).xyz, texelFetch(uBoxes,ivec2(4,i),0).xyz); }
+bool trace(vec3 ro, vec3 rd, out Hit h, float tmax, bool any){
+  h.t = tmax; h.id = -2; int best=-1;
+  if(rd.y < -1e-5){ float t=-ro.y/rd.y; if(t>1e-4 && t<h.t){ h.t=t; h.id=-1; h.n=vec3(0,1,0); if(any) return true; } }
+  vec3 bn;
+  for(int i=0;i<uCount;i++){
+    vec3 c = texelFetch(uBoxes,ivec2(0,i),0).xyz; vec4 hv = texelFetch(uBoxes,ivec2(1,i),0);
+    vec3 oc = ro-c; float b=dot(oc,rd), cc=dot(oc,oc)-hv.w*hv.w; if(b*b-cc<0.) continue;
+    mat3 R=rotOf(i); vec3 lo=oc*R, ld=rd*R; // columns are the box's axes
+    vec3 m=1./ld, n=m*lo, k=abs(m)*hv.xyz, t1=-n-k, t2=-n+k; float tN=max(max(t1.x,t1.y),t1.z), tF=min(min(t2.x,t2.y),t2.z);
+    if(tN>tF || tN<1e-4 || tN>h.t) continue;
+    h.t=tN; h.id=i; best=i; if(any) return true;
+    bn = -sign(ld)*step(t1.yzx,t1.xyz)*step(t1.zxy,t1.xyz);
+  }
+  if(h.id>=0){
+    vec4 hv = texelFetch(uBoxes,ivec2(1,best),0); vec3 c = texelFetch(uBoxes,ivec2(0,best),0).xyz; mat3 R=rotOf(best);
+    vec3 lp=(ro+rd*h.t-c)*R; h.l=lp+float(best)*3.7;
+    // A worn, bevelled edge: near an edge the normal leans towards the next face.
+    float w=.018*(.65+.8*noise(h.l*9.)); vec3 e=smoothstep(hv.xyz-w,hv.xyz,abs(lp))*sign(lp)*(1.-abs(bn));
+    h.n=normalize(R*normalize(bn+e*.85));
+  }
+  return h.id>-2;
+}
+vec3 basis(vec3 n, vec3 v){ vec3 u=normalize(cross(abs(n.y)<.99?vec3(0,1,0):vec3(1,0,0),n)); return u*v.x+cross(n,u)*v.y+n*v.z; }
+vec3 cosine(vec3 n){ float a=2.*PI*rnd(), r=rnd(); return basis(n,vec3(cos(a)*sqrt(r),sin(a)*sqrt(r),sqrt(1.-r))); }
+// The lights: softboxes, one a pass. In the pale scenes a sun and a sky.
+void light(out vec3 c, out vec3 u, out vec3 v, out float e){
+  c=uLamp; e=uPower;
+  vec3 n=normalize(uAim-c); u=normalize(cross(n,vec3(0,1,0))); v=cross(u,n); u*=uHalf.x; v*=uHalf.y;
+}
+float ggxD(float nh,float a){ float a2=a*a,d=nh*nh*(a2-1.)+1.; return a2/(PI*d*d); }
+float bsdf(vec3 n,vec3 v,vec3 l,float alb,float rough,float f0){
+  float nl=dot(n,l), nv=max(dot(n,v),1e-3); if(nl<=0.) return 0.; vec3 h=normalize(v+l); float a=rough*rough;
+  float k=a*.5, G=(nl/(nl*(1.-k)+k))*(nv/(nv*(1.-k)+k)), F=f0+(1.-f0)*pow(1.-max(dot(v,h),0.),5.);
+  return (alb/PI*(1.-F)+ggxD(max(dot(n,h),0.),a)*G*F/(4.*nl*nv))*nl;
+}
+uniform vec3 uSun; vec3 sun(){ return normalize(uSun); }
+float sky(){ return .34; }
+float floorLight(){ return .9*sky()+.9/PI*sun().y*3.1; }
+float radiance(vec3 ro, vec3 rd){
+  float L=0., T=1.; bool dark=uTone==0;
+  for(int b=0;b<5;b++){
+    Hit h; if(!trace(ro,rd,h,60.,false)){ if(!dark) L+= b==0 ? floorLight() : T*sky(); break; }
+    vec3 p=ro+rd*h.t; vec3 tp=h.id<0?p*1.1:h.l; float g=fbm(tp*3.2), f=fbm(tp*31.);
+    vec3 n=h.n; float alb, rough, f0=.045;
+    if(h.id<0){ // the floor
+      alb=dark?.05:.9; rough=dark?.26:.9; f0=dark?.06:.0;
+      if(!dark && b==0){ /* only what the floor loses to shadow matters; see main */ }
+    } else {
+      alb=(dark?.5:.86)*(.86+.26*g)*(.95+.1*f); rough=clamp(uRough+.22*(g-.5),.16,.9);
+      vec3 q=tp*26.; float e=.35; vec3 gr=vec3(fbm(q+vec3(e,0,0))-fbm(q-vec3(e,0,0)),fbm(q+vec3(0,e,0))-fbm(q-vec3(0,e,0)),fbm(q+vec3(0,0,e))-fbm(q-vec3(0,0,e)));
+      n=normalize(n-.07*(gr-dot(gr,n)*n));
+    }
+    if(dot(n,-rd)<=0.) n=h.n;
+    vec3 q=p+h.n*1e-3;
+    if(dark){
+      vec3 c,u,v; float e; light(c,u,v,e); vec3 lp=c+u*(rnd()*2.-1.)+v*(rnd()*2.-1.), d=lp-q; float d2=dot(d,d); d/=sqrt(d2);
+      vec3 ln=normalize(cross(u,v)); float cl=abs(dot(ln,d)); Hit sh;
+      if(dot(n,d)>0. && !trace(q,d,sh,sqrt(d2)-1e-2,true)) L+=T*bsdf(n,-rd,d,alb,rough,f0)*e*cl*4.*length(u)*length(v)/d2;
+    } else {
+      vec3 sd=sun(); float a=2.*PI*rnd(), r=sqrt(rnd())*.075; vec3 d=normalize(basis(sd,vec3(cos(a)*r,sin(a)*r,1.))); Hit sh;
+      if(dot(n,d)>0. && !trace(q,d,sh,60.,true)) L+=T*(h.id<0?alb/PI*max(dot(n,d),0.):bsdf(n,-rd,d,alb,max(rough,.4),f0))*3.1;
+    }
+    // Next bounce: the coat or the stone.
+    float F=f0==0.?0.:f0+(1.-f0)*pow(1.-max(dot(n,-rd),0.),5.), ps=clamp(F*2.2,.08,.6); if(f0==0.) ps=0.;
+    if(rnd()<ps){ float a=rough*rough, r1=rnd(), r2=rnd(), ct=sqrt((1.-r1)/(1.+(a*a-1.)*r1)), st=sqrt(1.-ct*ct);
+      vec3 hh=basis(n,vec3(cos(2.*PI*r2)*st,sin(2.*PI*r2)*st,ct)); vec3 nd=reflect(rd,hh); if(dot(nd,h.n)<=0.) break; T*=F/ps; rd=nd; if(dark&&false) break; }
+    else { T*=alb*(1.-F)/(1.-ps); rd=cosine(n); }
+    ro=q; if(b>1){ float k=min(T,.95); if(rnd()>k) break; T/=k; }
+  }
+  return min(dark?L:L/floorLight(),12.);
+}
+void main(){
+  ivec2 ip=ivec2(gl_FragCoord.xy); s=uint(ip.x)*1973u+uint(ip.y)*9277u+uint(uFrame)*26699u+uint(uLight)*7919u; rnd(); rnd();
+  vec3 f=normalize(uAt-uEye), r=normalize(cross(f,vec3(0,1,0))), u=cross(r,f); float z=1./tan(radians(uFov)*.5);
+  float L=0., M=0.;
+  for(int i=0;i<SPP;i++){
+    vec2 j=(gl_FragCoord.xy+vec2(rnd(),rnd())-.5*uRes)/(.5*uRes.y); vec3 rd=normalize(f*z+r*j.x+u*j.y);
+    L+=radiance(uEye,rd); Hit h; M+= trace(uEye,rd,h,60.,false) && h.id>=0 ? 1. : 0.;
+  }
+  o=texelFetch(uPrev,ip,0)+vec4(L,M,0.,float(SPP));
+}`;
+  window.render = async ({ boxes, cam, rough, size, tone, light, frames, spp, lamps }) => {
+    const lamp = { aim: [0, 1.6, 0], half: [0.7, 1.5], power: 30, ...lamps[light] };
+    lamp.sun ??= [lamp.at[0], Math.max(lamp.at[1], Math.hypot(lamp.at[0], lamp.at[2]) * 0.55), lamp.at[2]];
+    const gl = (window.gl ??= document
+      .getElementById("c")
+      .getContext("webgl2", { powerPreference: "high-performance" }));
+    gl.getExtension("EXT_color_buffer_float");
+    const sh = (t, src) => {
+      const x = gl.createShader(t);
+      gl.shaderSource(x, src);
+      gl.compileShader(x);
+      if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x));
+      return x;
+    };
+    const P = gl.createProgram();
+    gl.attachShader(P, sh(gl.VERTEX_SHADER, VS));
+    gl.attachShader(P, sh(gl.FRAGMENT_SHADER, FS.replaceAll("SPP", String(spp))));
+    gl.linkProgram(P);
+    if (!gl.getProgramParameter(P, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(P));
+    gl.useProgram(P);
+    const vb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const pl = gl.getAttribLocation(P, "p");
+    gl.enableVertexAttribArray(pl);
+    gl.vertexAttribPointer(pl, 2, gl.FLOAT, false, 0, 0);
+    const tex = (w, h, data) => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, data);
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+      for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+      return t;
+    };
+    const d = new Float32Array(boxes.length * 5 * 4);
+    boxes.forEach((b, i) => {
+      const [ay, ax, az] = b.r.map((a) => (a * Math.PI) / 180),
+        cy = Math.cos(ay),
+        sy = Math.sin(ay),
+        cx = Math.cos(ax),
+        sx = Math.sin(ax),
+        cz = Math.cos(az),
+        sz = Math.sin(az);
+      // R = Y * X * Z, stored by column
+      const Y = [
+          [cy, 0, sy],
+          [0, 1, 0],
+          [-sy, 0, cy],
+        ],
+        X = [
+          [1, 0, 0],
+          [0, cx, -sx],
+          [0, sx, cx],
+        ],
+        Z = [
+          [cz, -sz, 0],
+          [sz, cz, 0],
+          [0, 0, 1],
+        ];
+      const mul = (A, B) => A.map((r) => B[0].map((_, j) => r.reduce((s, v, k) => s + v * B[k][j], 0)));
+      const R = mul(mul(Y, X), Z);
+      const o = i * 20;
+      d.set([...b.c, 0, ...b.h, Math.hypot(...b.h)], o);
+      for (let c = 0; c < 3; c++) d.set([R[0][c], R[1][c], R[2][c], 0], o + 8 + c * 4);
+    });
+    const tb = tex(5, boxes.length, d);
+    let a = tex(size, size, null),
+      b = tex(size, size, null);
+    const fb = gl.createFramebuffer();
+    gl.viewport(0, 0, size, size);
+    const U = (n) => gl.getUniformLocation(P, n);
+    gl.uniform1i(U("uBoxes"), 0);
+    gl.uniform1i(U("uPrev"), 1);
+    gl.uniform1i(U("uCount"), boxes.length);
+    gl.uniform1i(U("uTone"), tone);
+    gl.uniform1i(U("uLight"), light);
+    gl.uniform2f(U("uRes"), size, size);
+    gl.uniform3fv(U("uEye"), cam.eye);
+    gl.uniform3fv(U("uAt"), cam.at);
+    gl.uniform1f(U("uFov"), cam.fov);
+    gl.uniform1f(U("uRough"), rough);
+    gl.uniform3fv(U("uLamp"), lamp.at);
+    gl.uniform3fv(U("uAim"), lamp.aim);
+    gl.uniform2fv(U("uHalf"), lamp.half);
+    gl.uniform1f(U("uPower"), lamp.power);
+    gl.uniform3fv(U("uSun"), lamp.sun);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tb);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.enable(gl.SCISSOR_TEST);
+    const tiles = 4,
+      px = new Float32Array(4);
+    for (let f = 0; f < frames; f++) {
+      gl.uniform1i(U("uFrame"), f);
+      gl.bindTexture(gl.TEXTURE_2D, a);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, b, 0);
+      for (let t = 0; t < tiles; t++) {
+        gl.scissor(0, Math.floor((size * t) / tiles), size, Math.ceil(size / tiles));
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, px);
+      }
+      [a, b] = [b, a];
+      if (f % 8 === 0) await new Promise((r) => setTimeout(r));
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, a, 0);
+    const out = new Float32Array(size * size * 4);
+    gl.readPixels(0, 0, size, size, gl.RGBA, gl.FLOAT, out);
+    for (const t of [a, b, tb]) gl.deleteTexture(t);
+    gl.deleteProgram(P);
+    // Light and coverage, top row first, as base64.
+    const two = new Float32Array(size * size * 2);
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        const i = ((size - 1 - y) * size + x) * 4,
+          j = (y * size + x) * 2;
+        two[j] = out[i] / out[i + 3];
+        two[j + 1] = out[i + 1] / out[i + 3];
+      }
+    const bytes = new Uint8Array(two.buffer);
+    let str = "";
+    for (let i = 0; i < bytes.length; i += 32768) str += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+    return btoa(str);
+  };
+  window.gpu = () => {
+    const gl = (window.gl ??= document.getElementById("c").getContext("webgl2"));
+    const e = gl.getExtension("WEBGL_debug_renderer_info");
+    return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : "?";
+  };
+</script>

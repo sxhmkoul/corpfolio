@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { display } from "./ui";
 
@@ -29,6 +29,7 @@ export function FitName({
   max,
   within = 1,
   className,
+  children,
 }: {
   as: "h1" | "p";
   name: string;
@@ -37,6 +38,8 @@ export function FitName({
   /** The share of the container's width the name may use. */
   within?: number;
   className?: string;
+  /** The name again, for a design that moves its words. */
+  children?: ReactNode;
 }) {
   return (
     <Tag
@@ -47,7 +50,7 @@ export function FitName({
         className,
       )}
     >
-      {name}
+      {children ?? name}
     </Tag>
   );
 }

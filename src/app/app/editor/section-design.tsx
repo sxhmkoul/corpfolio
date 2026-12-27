@@ -45,10 +45,13 @@ export function OptionSelect({
 /** One section's own design: its heading, background, spacing, divider and movement. */
 export function SectionDesign({
   section,
+  sculpture,
   onChange,
   onApplyToAll,
 }: {
   section: SiteSection;
+  /** Whether the site has a sculpture to put behind it. */
+  sculpture: boolean;
   onChange: (patch: Partial<SiteSection>) => void;
   onApplyToAll: () => void;
 }) {
@@ -72,6 +75,11 @@ export function SectionDesign({
           />
         ))}
       </div>
+      {section.surface === "art" && !sculpture && (
+        <p className="text-caption text-slate">
+          Choose a sculpture under Look to see it. Until then this section stays plain.
+        </p>
+      )}
       {section.surface === "image" && (
         <ImageField
           label="Background image"

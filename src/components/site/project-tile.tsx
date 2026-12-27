@@ -3,6 +3,7 @@ import { prettyUrl, safeUrl } from "@/lib/profile/format";
 import { mediaUrl } from "@/lib/media/url";
 import type { Project } from "@/lib/profile/schema";
 import { cn } from "@/lib/utils";
+import { Artwork, type Cover } from "./artwork";
 import { ProjectImage } from "./project-image";
 import { tileImage } from "./project-media";
 import { display, link, muted, Tag, tap } from "./ui";
@@ -29,6 +30,47 @@ function TitlePanel({ p }: { p: Project }) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** A cover for work with no picture, like a book's: its title over a sculpture. It carries the project's heading. */
+export function ProjectCover({
+  p,
+  cover,
+  as: Title = "h3",
+  large = false,
+  className,
+}: {
+  p: Project;
+  cover: Cover;
+  as?: "h3" | "p";
+  large?: boolean;
+  className?: string;
+}) {
+  return (
+    <div
+      data-part="cover"
+      data-surface={cover.surface}
+      className={cn("site-cover relative overflow-hidden rounded-(--site-radius)", className)}
+    >
+      <Artwork
+        art={cover.art}
+        tone={cover.tone}
+        sizes={large ? "(min-width: 48rem) 52rem, 90vw" : "(min-width: 48rem) 26rem, 80vw"}
+      />
+      <div aria-hidden className="site-scrim" />
+      <Title
+        className={cn(
+          display,
+          "relative text-balance",
+          large
+            ? "max-w-[13ch] p-6 text-[clamp(1.6rem,5vw,4rem)] leading-[0.98] sm:p-10"
+            : "line-clamp-4 max-w-[15ch] p-5 text-[clamp(1.35rem,2.2vw,1.75rem)] leading-[1.05] sm:p-6",
+        )}
+      >
+        {p.title}
+      </Title>
     </div>
   );
 }
@@ -72,10 +114,15 @@ export function ProjectPicture({
   );
 }
 
-/** The project's picture, or its title panel when it has none, so a row of work never has a gap. */
-export function ProjectThumb({ className, ...rest }: Parameters<typeof ProjectPicture>[0]) {
+/** The project's picture, or its cover or title panel when it has none, so a row of work never has a gap. */
+export function ProjectThumb({
+  className,
+  cover,
+  ...rest
+}: Parameters<typeof ProjectPicture>[0] & { cover?: Cover | null }) {
   const { p } = rest;
   if (tileImage(p)) return <ProjectPicture {...rest} className={className} />;
+  if (cover) return <ProjectCover p={p} cover={cover} as="p" className={className} />;
   return (
     <div className={cn("overflow-hidden rounded-(--site-radius) border border-(--site-rule)", className)}>
       <TitlePanel p={p} />
@@ -244,18 +291,21 @@ const projectLead = (p: Project) => p.outcome || p.problem || (p.kind === "repo"
  * no picture (private write-ups, repositories) is one text tile, so its title is not shown twice. `wide` is for
  * a tile with a row to itself: the picture and the words stand side by side.
  */
-export function ProjectTile({ p, wide = false }: { p: Project; wide?: boolean }) {
-  const hasPicture = tileImage(p) !== null;
+export function ProjectTile({ p, wide = false, cover }: { p: Project; wide?: boolean; cover?: Cover | null }) {
+  const pictured = tileImage(p) !== null;
+  const hasPicture = pictured || Boolean(cover);
   const body = (
     <div className="flex flex-col gap-2">
-      <h3
-        className={cn(
-          hasPicture ? "text-[1.3rem] font-semibold" : cn(display, "text-[clamp(1.4rem,2.6vw,1.75rem)]"),
-          "leading-snug",
-        )}
-      >
-        {p.title}
-      </h3>
+      {(pictured || !cover) && (
+        <h3
+          className={cn(
+            pictured ? "text-[1.3rem] font-semibold" : cn(display, "text-[clamp(1.4rem,2.6vw,1.75rem)]"),
+            "leading-snug",
+          )}
+        >
+          {p.title}
+        </h3>
+      )}
       <ProjectMeta p={p} />
       <ProjectStory p={p} className="line-clamp-4" />
       <div className="mt-1 flex flex-col gap-2">
@@ -286,7 +336,11 @@ export function ProjectTile({ p, wide = false }: { p: Project; wide?: boolean })
           : "flex flex-col gap-4"
       }
     >
-      <ProjectPicture p={p} className="aspect-[16/10]" />
+      {pictured || !cover ? (
+        <ProjectPicture p={p} className="aspect-[16/10]" />
+      ) : (
+        <ProjectCover p={p} cover={cover} large={wide} className="aspect-[16/10]" />
+      )}
       {body}
     </article>
   );

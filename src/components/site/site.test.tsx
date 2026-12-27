@@ -188,18 +188,49 @@ describe("site design", () => {
   const hero = (html: string) => /<section id="top"[\s\S]*?<\/section>/.exec(html)![0];
 
   it.each(keysOf(HERO_LAYOUTS))("draws the %s introduction with the owner's name as the one main heading", (layout) => {
-    const html = render(design(pics, { hero: { layout, image: "u/portrait0.png" } }));
+    const html = render(design(pics, { art: "stack", hero: { layout, image: "u/portrait0.png" } }));
     expect(hero(html)).toContain(`data-layout="${layout}"`);
     expect(html.match(/<h1/g)).toHaveLength(1);
-    expect(/<h1[\s\S]*?<\/h1>/.exec(html)![0]).toContain("Ananya Rao");
+    // Read without its markup: a design may set each word on its own.
+    expect(/<h1[\s\S]*?<\/h1>/.exec(html)![0].replace(/<[^>]+>/g, "")).toContain("Ananya Rao");
     expect(hero(html)).toContain("Download résumé");
     expect(hero(html)).toContain("Save contact");
   });
 
   it("falls back to the plain introduction while the picture or project a design needs is missing", () => {
     const bare = profileDataSchema.parse({ ...sampleProfile, projects: [] });
-    for (const layout of ["photo", "cover", "strip"])
+    for (const layout of ["photo", "cover", "strip", "stage"])
       expect(hero(render(design(bare, { hero: { layout } })))).toContain('data-layout="standard"');
+  });
+
+  it("lights the sculpture for the page behind it: dark pictures under pale text, pale ones under dark", () => {
+    const lit = (colors: object, surface = "plain") =>
+      hero(
+        render(
+          profileDataSchema.parse({
+            ...design(sampleProfile, { art: "fins", hero: { layout: "stage", surface } }),
+            design: { colors },
+          }),
+        ),
+      );
+    const night = { bg: "#0e1f3d", ink: "#e8edf5", accent: "#f2c14e" };
+    const day = { bg: "#ffffff", ink: "#111111", accent: "#0b3d91" };
+    expect(lit(night)).toContain("/art/fins-dark-key-1600.webp");
+    expect(lit(day)).toContain("/art/fins-pale-key-1600.webp");
+    expect(lit(night, "invert")).toContain("/art/fins-pale-key-1600.webp");
+  });
+
+  it("gives a project without a picture a cover, and leaves one with a picture alone", () => {
+    const covers = (html: string) => html.match(/data-part="cover"/g)?.length ?? 0;
+    const two = profileDataSchema.parse({
+      projects: [
+        { id: "a", kind: "writeup", title: "Without" },
+        { id: "b", kind: "writeup", title: "With", imageKey: "u/picture01.png" },
+      ],
+      site: { art: "cut", sections: [{ key: "projects", layout: "feature" }] },
+    });
+    expect(covers(render(two))).toBe(1);
+    expect(covers(render(design(two, { art: "none" })))).toBe(0);
   });
 
   it("never shows private or hidden work in the introduction", () => {
@@ -485,10 +516,14 @@ describe("project tiles", () => {
   });
 
   describe("containment and hooks", () => {
-    const everything = withSite(
+    const bare = withSite(
       sampleProfile,
       SECTION_KEYS.map((k) => [k] as [string]),
     );
+    const everything = profileDataSchema.parse({
+      ...bare,
+      site: { ...bare.site, art: "stack", hero: { layout: "stage" } },
+    });
 
     it.each(SITE_HOOKS.selectors.filter((h) => h.selector !== ":scope").map((h) => h.selector))(
       "renders markup for the hook %s",

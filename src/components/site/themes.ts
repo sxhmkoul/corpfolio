@@ -2,7 +2,8 @@ import type { CSSProperties } from "react";
 import { contrast, hexToOklab, mixOklab, oklabToHex } from "@/lib/card-look";
 import { newsreader, plexCondensed, syne } from "@/lib/fonts";
 import type { HeadingWeight, SiteDesign, TemplateKey } from "@/lib/profile/schema";
-import type { Surface } from "@/lib/profile/site-options";
+import { SECTION_STYLE, keysOf, type Surface } from "@/lib/profile/site-options";
+import type { Tone } from "./artwork";
 import { FONT_PAIRINGS } from "./font-pairings";
 
 /**
@@ -191,6 +192,8 @@ function surfaceVars(v: Record<string, string>, band: string): Record<string, st
     invert: paletteOn(ink, bg, accent),
     accent: paletteOn(band, onAccentFor(band, bg, ink), onAccentFor(band, bg, ink)),
     image: ON_IMAGE,
+    // The page's own colours, with a sculpture standing on them.
+    art: Object.fromEntries(PALETTE_PARTS.map((part) => [part, v[`--site-${part}`]!])) as Palette,
   };
   return Object.fromEntries(
     Object.entries(palettes).flatMap(([surface, p]) =>
@@ -199,9 +202,20 @@ function surfaceVars(v: Record<string, string>, band: string): Record<string, st
   );
 }
 
+const varOn = (surface: string | undefined, part: (typeof PALETTE_PARTS)[number]) =>
+  !surface || surface === "plain" ? `--site-${part}` : `--site-${surface}-${part}`;
+
 /** The variable holding muted text for a background, for the card's caption, which can't read site variables. */
-export const mutedVar = (surface: string | undefined) =>
-  !surface || surface === "plain" ? "--site-muted" : `--site-${surface}-muted`;
+export const mutedVar = (surface: string | undefined) => varOn(surface, "muted");
+
+/** Light text means a dark background, where a sculpture is lit out of the dark; dark text means a pale one. */
+export function toneOn(vars: Record<string, string>, surface: string | undefined): Tone {
+  const lightness = (part: "bg" | "ink") => hexToOklab(vars[varOn(surface, part)]!)[0];
+  return lightness("ink") > lightness("bg") ? "dark" : "pale";
+}
+
+export const tonesOf = (vars: Record<string, string>) =>
+  Object.fromEntries(keysOf(SECTION_STYLE.surface.options).map((s) => [s, toneOn(vars, s)])) as Record<Surface, Tone>;
 
 /**
  * A starter theme with the owner's changes applied: the full set of site variables plus the font class.

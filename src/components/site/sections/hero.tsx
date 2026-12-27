@@ -1,14 +1,17 @@
+import type { CSSProperties } from "react";
 import { BusinessCard } from "@/components/business-card";
 import { mediaUrl } from "@/lib/media/url";
 import { statusLabel, workSetup } from "@/lib/profile/format";
 import type { Project } from "@/lib/profile/schema";
 import type { HeroLayout } from "@/lib/profile/site-options";
 import { cn } from "@/lib/utils";
+import { Artwork, coverFor } from "../artwork";
 import { contactLinks } from "../contacts";
 import { FitName, fitWithin } from "../fit-name";
 import { ProjectImage } from "../project-image";
 import { tileImage } from "../project-media";
 import { ProjectThumb } from "../project-tile";
+import { StageLights } from "../stage-lights";
 import type { SiteContext } from "../types";
 import { display, frame, link, muted, prose, SiteButton, tap } from "../ui";
 
@@ -180,6 +183,91 @@ function Cover({ ctx, src, alt }: { ctx: SiteContext; src: string; alt: string }
   );
 }
 
+/** The largest a name of this many words may be, so a long one leaves room for the sculpture. */
+const STAGE_NAME = ["14rem", "14rem", "12rem", "9rem"];
+
+/** The sculpture fills the first screen and the name stands across its foot. */
+function Stage({ ctx }: { ctx: SiteContext }) {
+  const { art } = ctx;
+  if (!art) return null;
+  const name = nameOf(ctx);
+  const words = name.split(/\s+/).filter(Boolean);
+  return (
+    <>
+      <div data-part="stage" className="relative flex min-h-[min(100svh,66rem)] flex-col justify-end overflow-clip">
+        <Artwork
+          art={art.key}
+          tone={art.tones[ctx.profile.data.site.hero.surface]}
+          eager
+          sizes="(min-width: 48rem) 70rem, 120vw"
+        />
+        <div aria-hidden className="site-scrim" />
+        <StageLights />
+        <div className={cn(frame, "relative w-full pt-[min(55svh,29rem)] pb-10 md:pt-32 md:pb-14")}>
+          <div className={fitWithin}>
+            <FitName
+              as="h1"
+              name={name}
+              max={`min(${STAGE_NAME[words.length] ?? "7rem"},25svh)`}
+              className="leading-[0.9] text-balance"
+            >
+              {words.map((word, i) => (
+                <span key={i}>
+                  {i > 0 && " "}
+                  <span className="site-word">
+                    <span style={{ "--i": i } as CSSProperties}>{word}</span>
+                  </span>
+                </span>
+              ))}
+            </FitName>
+          </div>
+          <div className="site-after mt-7 grid gap-x-16 gap-y-7 md:mt-9 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+            <div className="flex flex-col gap-3">
+              <Headline ctx={ctx} />
+              <Facts ctx={ctx} />
+            </div>
+            <Actions ctx={ctx} />
+          </div>
+        </div>
+      </div>
+      <Statement ctx={ctx} />
+    </>
+  );
+}
+
+/** The owner's summary as an opening statement. Its words light up as the reader scrolls to them. */
+function Statement({ ctx }: { ctx: SiteContext }) {
+  const { summary } = ctx.profile.data.basics;
+  if (!summary && contactLinks(ctx).length === 0) return null;
+  const words = summary.split(/\s+/).filter(Boolean);
+  return (
+    <div
+      className={cn(
+        frame,
+        "flex flex-col gap-9 py-[calc(var(--site-section-y)*1.25*var(--site-space,1))] sm:py-[calc(var(--site-section-y)*1.9*var(--site-space,1))]",
+      )}
+    >
+      {summary && (
+        <p
+          className={cn(
+            "site-statement font-medium text-pretty",
+            summary.length > 420
+              ? "max-w-[52ch] text-[clamp(1.2rem,2vw,1.6rem)] leading-[1.45]"
+              : "max-w-[40ch] text-[clamp(1.45rem,3vw,2.4rem)] leading-[1.28]",
+          )}
+        >
+          {words.map((word, i) => (
+            <span key={i} style={{ "--at": (i / words.length).toFixed(3) } as CSSProperties}>
+              {word}{" "}
+            </span>
+          ))}
+        </p>
+      )}
+      <Contacts ctx={ctx} />
+    </div>
+  );
+}
+
 function CardStage({ ctx }: { ctx: SiteContext }) {
   const { basics: b, card } = ctx.profile.data;
   const name = b.name || ctx.username;
@@ -231,10 +319,10 @@ function Strip({ ctx, projects }: { ctx: SiteContext; projects: Project[] }) {
         aria-label="Selected work"
         className="mt-12 flex snap-x snap-proximity scroll-px-(--edge) gap-4 overflow-x-auto px-(--edge) pb-4 [--edge:1.25rem] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--site-ink) sm:[--edge:max(2rem,calc((100vw-var(--site-max))/2+2rem))]"
       >
-        {projects.slice(0, 6).map((p) => (
+        {projects.slice(0, 6).map((p, i) => (
           <li key={p.id} className="w-[min(82vw,30rem)] shrink-0 snap-start">
             <a href="#projects" className="group flex flex-col gap-3">
-              <ProjectThumb p={p} linked={false} sizes="30rem" className="aspect-[16/10]" />
+              <ProjectThumb p={p} cover={coverFor(ctx, i)} linked={false} sizes="30rem" className="aspect-[16/10]" />
               {tileImage(p) && (
                 <span className="font-semibold underline-offset-4 group-hover:underline group-hover:decoration-2">
                   {p.title}
@@ -307,18 +395,19 @@ function coverPicture(ctx: SiteContext) {
 }
 
 /** The introduction to draw: the owner's choice, or the plain one while what it needs is missing. */
-function drawn(ctx: SiteContext): HeroLayout {
+export function drawn(ctx: SiteContext): HeroLayout {
   const { layout, image } = ctx.profile.data.site.hero;
   if (layout === "photo" && !image) return "standard";
   if (layout === "cover" && !coverPicture(ctx)) return "standard";
   if (layout === "strip" && shownProjects(ctx).length === 0) return "standard";
+  if (layout === "stage" && !ctx.art) return "standard";
   return layout;
 }
 
 /** Always present: who this is, what they do, and the résumé and contact actions, in the design the owner chose. */
 export function Hero({ ctx }: { ctx: SiteContext }) {
   const layout = drawn(ctx);
-  const { surface, space: gap } = ctx.profile.data.site.hero;
+  const { surface, space: gap, enter } = ctx.profile.data.site.hero;
   return (
     <section
       id="top"
@@ -327,6 +416,7 @@ export function Hero({ ctx }: { ctx: SiteContext }) {
       data-layout={layout}
       data-surface={surface}
       data-space={gap}
+      data-enter={layout === "stage" ? enter : undefined}
     >
       {layout === "standard" && <Standard ctx={ctx} />}
       {layout === "poster" && <Poster ctx={ctx} />}
@@ -334,6 +424,7 @@ export function Hero({ ctx }: { ctx: SiteContext }) {
       {layout === "cover" && <Cover ctx={ctx} {...coverPicture(ctx)!} />}
       {layout === "card" && <CardStage ctx={ctx} />}
       {layout === "strip" && <Strip ctx={ctx} projects={shownProjects(ctx)} />}
+      {layout === "stage" && <Stage ctx={ctx} />}
       {layout === "resume" && <FactSheet ctx={ctx} />}
     </section>
   );

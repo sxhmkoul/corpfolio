@@ -28,7 +28,7 @@ import { MAX_IMAGE_BYTES, validateImage } from "@/lib/media/validate";
 import type { CssDiagnostic } from "@/lib/custom-css/sanitise";
 import { contentSave, cssSave, cssSwitch } from "@/lib/profile/save";
 import { choosePart, parsePartChoice } from "@/lib/profile/library";
-import { applyArrangement, canFill, chosenLook, makeLook, parseChoice, RECIPES } from "@/lib/profile/looks";
+import { applyArrangement, canFill, chosenLook, firstSite, parseChoice, RECIPES } from "@/lib/profile/looks";
 import { keepPrevious, previousOn, tradePrevious, type StoredSite } from "@/lib/profile/previous";
 import { designReset, parseDesign, parseSiteLook, themeSwitch, type SiteLook } from "@/lib/profile/site-look";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -324,17 +324,9 @@ export async function saveSetupWork(input: SetupWork[]): Promise<ActionResult<{ 
     setupStep: "done" as const,
   };
   const ready = profileDataSchema.parse(data);
-  // A new site starts with a finished look of its own, so two people who change nothing still don't match.
-  const first = profile.data.setupStep !== "done" ? makeLook(ready, profile.username) : null;
-  await store.updateProfile(
-    user.id,
-    first
-      ? {
-          template: first.look.template,
-          data: { ...ready, design: first.look.design, site: applyArrangement(ready.site, first.arrangement) },
-        }
-      : { data: ready },
-  );
+  // A new site starts finished, in colours and with a sculpture that depend on the owner, so two people who
+  // change nothing still don't match.
+  await store.updateProfile(user.id, profile.data.setupStep === "done" ? { data: ready } : firstSite(ready, user.id));
   return ok({ notes });
 }
 

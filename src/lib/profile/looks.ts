@@ -2,7 +2,8 @@ import { SECTION_KEYS, designSchema, type ProfileData, type SectionKey, type Sec
 import type { FontPairingKey, HeadingWeight, TemplateKey } from "./schema";
 import type { SiteLook } from "./site-look";
 import { STYLE_OPTIONS } from "./site-options";
-import type { FooterLayout, HeaderLayout, HeroLayout, HeroSurface, SectionStyle } from "./site-options";
+import type { ArtworkKey, FooterLayout, HeaderLayout, HeroLayout, HeroSurface, SectionStyle } from "./site-options";
+import { hasContent } from "./views";
 
 /**
  * Finished looks. Each recipe is a set of choices that belong together: a starter theme, colours, fonts, the
@@ -50,6 +51,8 @@ type Recipe = {
   header: HeaderLayout[];
   hero: { layout: HeroLayout; surface?: HeroSurface }[];
   footer: FooterLayout[];
+  /** The sculptures it may wear. A look without any takes the sculpture off. */
+  art?: ArtworkKey[];
   /** Every section's design, unless `sections` says otherwise. */
   base: Partial<SectionStyle>;
   sections: Partial<Record<SectionKey, SectionLook[]>>;
@@ -58,6 +61,44 @@ type Recipe = {
 type Facts = { photo: boolean; pictures: number };
 
 export const RECIPES: Record<string, Recipe> = {
+  monument: {
+    name: "Monument",
+    blurb: "Your name across a sculpture, lit in your own colours. It needs no pictures of yours.",
+    template: "studio",
+    palettes: ["navy", "forest", "oxblood", "cobalt", "plum", "ink", "stone", "steel", "white", "sage"],
+    fonts: ["archivo", "space-grotesk", "fraunces", "barlow-condensed"],
+    weights: ["bold"],
+    density: "airy",
+    header: ["over"],
+    hero: [{ layout: "stage" }],
+    footer: ["signoff"],
+    art: ["stack", "gates", "field", "arcade", "fins", "cut", "slabs", "steps"],
+    base: { heading: "large", divider: "none", enter: "unfold" },
+    sections: {
+      highlights: [
+        { layout: "counter", heading: "quiet" },
+        { layout: "counter", heading: "quiet", surface: "tint" },
+      ],
+      projects: [{ layout: "feature" }, { layout: "showcase" }, { layout: "feature", width: "wide" }],
+      experience: [
+        { layout: "companies", surface: "tint" },
+        { layout: "companies" },
+        { layout: "roles", surface: "tint" },
+      ],
+      services: [{ layout: "list" }, { layout: "cards" }],
+      testimonials: [{ layout: "wall", surface: "invert", heading: "quiet", space: "roomy" }],
+      skills: [{ layout: "wall", heading: "quiet" }],
+      education: [{ layout: "list", heading: "side" }],
+      certifications: [{ layout: "list", heading: "side" }],
+      gallery: [{ layout: "mosaic", width: "wide" }, { layout: "rail" }],
+      video: [{ layout: "wide" }],
+      logos: [{ layout: "names", heading: "quiet" }],
+      now: [{ layout: "statement", surface: "accent", heading: "quiet" }],
+      faq: [{ layout: "accordion", heading: "side" }],
+      booking: [{ layout: "banner", surface: "accent" }],
+      contact: [{ layout: "card", surface: "art", space: "roomy" }],
+    },
+  },
   broadsheet: {
     name: "Broadsheet",
     blurb: "Quiet and typographic, with headings set in the margin.",
@@ -290,7 +331,7 @@ export const RECIPES: Record<string, Recipe> = {
 };
 
 /** The design part of a site, without its content: what a look sets and Undo puts back. */
-export type Arrangement = Pick<Site, "header" | "footer"> & {
+export type Arrangement = Pick<Site, "header" | "footer" | "art"> & {
   hero: Omit<Site["hero"], "image">;
   sections: Record<SectionKey, SectionStyle & { layout: SectionLayout }>;
 };
@@ -305,11 +346,12 @@ const PLAIN: SectionStyle = {
 };
 
 export function arrangementOf(site: Site): Arrangement {
-  const { layout, surface, space } = site.hero;
+  const { layout, surface, space, enter } = site.hero;
   return {
     header: site.header,
     footer: site.footer,
-    hero: { layout, surface, space },
+    art: site.art,
+    hero: { layout, surface, space, enter },
     sections: Object.fromEntries(
       site.sections.map(({ key, layout, surface, heading, divider, width, space, enter }) => [
         key,
@@ -324,6 +366,7 @@ export function applyArrangement(site: Site, a: Arrangement): Site {
   return {
     header: a.header,
     footer: a.footer,
+    art: a.art,
     hero: { ...site.hero, ...a.hero },
     sections: site.sections.map((s) => ({ ...s, ...a.sections[s.key] })),
   };
@@ -366,6 +409,29 @@ export function firstChoice(owner: string, recipe: string): LookChoice {
   return { recipe, version: 0, palette: palettes[Math.floor(numbers(`${owner}:${recipe}`)() * palettes.length)]! };
 }
 
+/** What a new site shows, from the top. A part with nothing in it stays off the page until the owner fills it. */
+const FIRST_SECTIONS: readonly SectionKey[] = [
+  "highlights",
+  "projects",
+  "experience",
+  "services",
+  "testimonials",
+  "skills",
+];
+
+/** A new owner's site: the Monument look, which needs none of their pictures, in colours of their own. */
+export function firstSite(data: ProfileData, owner: string, choice = firstChoice(owner, "monument")) {
+  const { look, arrangement } = chosenLook(data, owner, choice);
+  const site = applyArrangement(data.site, arrangement);
+  const filled = SECTION_KEYS.filter((k) => k !== "contact" && !FIRST_SECTIONS.includes(k) && hasContent(data, k));
+  const shown: SectionKey[] = [...FIRST_SECTIONS, ...filled, "contact"];
+  const sections = [
+    ...shown.map((key) => ({ ...site.sections.find((s) => s.key === key)!, hidden: false })),
+    ...site.sections.filter((s) => !shown.includes(s.key)).map((s) => ({ ...s, hidden: true })),
+  ];
+  return { template: look.template, data: { ...data, design: look.design, site: { ...site, sections } } };
+}
+
 /** Whether the owner's content can fill a recipe, like a portrait that needs a photo. */
 export const canFill = (data: ProfileData, recipe: string) => RECIPES[recipe]?.fits?.(factsOf(data)) ?? true;
 
@@ -402,6 +468,8 @@ export const designText = ({ look, arrangement: { sections, ...rest } }: Pick<Ma
     rest.hero.surface,
     rest.hero.space,
     SECTION_KEYS.map((k) => [sections[k].layout, ...STYLE_OPTIONS.map((o) => sections[k][o])]),
+    // Only when set, so a design stored before these existed still reads the same.
+    ...(rest.art === "none" && rest.hero.enter === "none" ? [] : [rest.art, rest.hero.enter]),
   ]);
 
 /** The library choice a site is wearing now, or null once the owner has changed anything about it. */
@@ -456,7 +524,13 @@ function dress(data: ProfileData, key: string, pick: Pick1): MadeLook {
     arrangement: {
       header: { layout: pick(r.header) },
       footer: { layout: pick(r.footer) },
-      hero: { layout: hero.layout, surface: hero.surface ?? "plain", space: "normal" },
+      hero: {
+        layout: hero.layout,
+        surface: hero.surface ?? "plain",
+        space: "normal",
+        enter: hero.layout === "stage" ? "unveil" : "none",
+      },
+      art: r.art ? pick(r.art) : "none", // picked last, so looks made before sculptures existed stay the same
       sections,
     },
   };

@@ -19,7 +19,7 @@ import { usePreviewReplies, type usePreviewChannel } from "./use-preview-channel
 
 const UNDO_MS = 8000;
 
-/** Opens the "Your site" group at one part's row, with focus on it. */
+/** Opens the "Page layout" group at one part's row, with focus on it. */
 function bringToRow(part: SitePart) {
   const group = document.getElementById("group-site");
   if (group instanceof HTMLDetailsElement) group.open = true;
@@ -42,6 +42,8 @@ export function usePageParts(
   const [selected, setSelected] = useState<SitePart | null>(null);
   /** Added since the editor opened. The preview shows these with sample content until they are filled in. */
   const [added, setAdded] = useState<SectionKey[]>([]);
+  /** Empty when the editor opened. The preview shows them the same way, so a new site is a whole page at once. */
+  const [blank] = useState(() => SECTION_KEYS.filter((k) => !hasContent(data, k)));
   /** Where "Add here" was last used in the preview, and whether its menu is open. */
   const [adding, setAdding] = useState<{ after: SectionKey | null; at: Box; open: boolean } | null>(null);
   const stopAdding = () => setAdding((a) => a && { ...a, open: false });
@@ -49,12 +51,14 @@ export function usePageParts(
   const onSite = (key: SitePart) => data.site.sections.some((s) => s.key === key && !s.hidden);
   /** Sections the preview must show although the saved page wouldn't. In a fixed order, so moving reloads nothing. */
   const trying = SECTION_KEYS.filter(
-    (k) => onSite(k) && (added.includes(k) || (k === selected && !hasContent(data, k))),
+    (k) => onSite(k) && (added.includes(k) || blank.includes(k) || (k === selected && !hasContent(data, k))),
   ).join(",");
+  /** Those of them that this view doesn't leave out. */
+  const tried = trying.split(",").filter((k) => !(data.views[view].hidden as string[]).includes(k));
 
   /** Whether the preview has this part on the page now. */
   const onShow = (key: SitePart) =>
-    ["header", "hero", "footer", ...visibleProfile(data, view).sections, ...trying.split(",")].includes(key);
+    ["header", "hero", "footer", ...visibleProfile(data, view).sections, ...tried].includes(key);
 
   const order = data.site.sections
     .filter((s) => !s.hidden)
@@ -169,5 +173,5 @@ export function usePageParts(
   // Next keeps this editor alive behind other pages; a menu left open shouldn't be there on the way back.
   useLayoutEffect(() => stopAdding, []);
 
-  return { view, setView, trying, selected, select, show, add, move, step, hide, adding, stopAdding, addHere };
+  return { view, setView, trying, tried, selected, select, show, add, move, step, hide, adding, stopAdding, addHere };
 }

@@ -65,7 +65,7 @@ test("a link to the landing page has a preview picture", async ({ page, request 
 });
 
 test("the keyboard can skip the header", async ({ page }) => {
-  for (const path of ["/", "/demo/minimal"]) {
+  for (const path of ["/", "/demo/minimal", "/demo/monument"]) {
     await page.goto(path);
     const skip = page.getByRole("link", { name: "Skip to content" });
     await skip.focus();
@@ -113,7 +113,7 @@ test("security headers are sent", async ({ request }) => {
 });
 
 test("every page lets images, fonts and styles load only from Corpfolio", async ({ request }) => {
-  for (const path of ["/", "/demo/minimal"]) {
+  for (const path of ["/", "/demo/minimal", "/demo/monument"]) {
     const policy = (await request.get(path)).headers()["content-security-policy"] ?? "";
     expect(policy).toContain("img-src 'self' data: blob:");
     expect(policy).toContain("font-src 'self'");

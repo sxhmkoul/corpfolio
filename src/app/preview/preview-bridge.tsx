@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
-import { mutedVar } from "@/components/site/themes";
-import { SETTLED_MS } from "@/components/site/site-motion";
+import { inTone } from "@/components/site/artwork";
+import { mutedVar, toneOn } from "@/components/site/themes";
+import { SETTLED_MS, movingParts } from "@/components/site/site-motion";
 import type { SectionKey } from "@/lib/profile/schema";
 import { ownerStyleText, readPreviewMessage, type PreviewReply, type PreviewUpdate } from "./preview-message";
 
@@ -32,10 +33,11 @@ function showPart(part: string, play: boolean) {
   const margin = parseFloat(getComputedStyle(top).scrollMarginTop) || 0;
   window.scrollTo({ top: top.getBoundingClientRect().top + window.scrollY - margin, behavior: "instant" });
   if (!play || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  el.dataset.motion = "wait";
+  const parts = movingParts(el);
+  for (const p of parts) p.dataset.motion = "wait";
   void el.offsetHeight; // start from the hidden state, not from where the last run ended
-  el.dataset.motion = "in";
-  setTimeout(() => delete el.dataset.motion, SETTLED_MS);
+  for (const p of parts) p.dataset.motion = "in";
+  setTimeout(() => parts.forEach((p) => delete p.dataset.motion), SETTLED_MS);
 }
 
 function apply(update: PreviewUpdate) {
@@ -50,6 +52,16 @@ function apply(update: PreviewUpdate) {
     for (const card of wrapper.querySelectorAll<HTMLElement>('[data-part="card"]')) {
       const muted = update.vars[mutedVar(card.closest<HTMLElement>("[data-surface]")?.dataset.surface)];
       if (muted) card.style.color = muted;
+    }
+    // Sculptures have one set of pictures for dark backgrounds and one for pale ones.
+    for (const art of wrapper.querySelectorAll<HTMLElement>(".site-art")) {
+      const tone = toneOn(update.vars, art.closest<HTMLElement>("[data-surface]")?.dataset.surface);
+      if (art.dataset.tone === tone) continue;
+      art.dataset.tone = tone;
+      for (const img of art.querySelectorAll("img")) {
+        img.srcset = inTone(img.srcset, tone);
+        img.src = inTone(img.src, tone);
+      }
     }
     return;
   }

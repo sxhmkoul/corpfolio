@@ -38,7 +38,16 @@ function cardColours(page: Page) {
     );
 }
 
-/** Opens one part of "Your site", which shows its layout, its design and where it sits. */
+/** The design controls, at the top of the editor: the look, then the page's parts. */
+const designPanel = (page: Page) => page.locator("section", { has: page.locator("#set-design") });
+
+/** Opens the rows of the design controls that start closed. */
+async function openDesign(page: Page) {
+  await page.locator("#group-site > summary").click();
+  await page.locator("#group-look summary", { hasText: "Theme, corners and spacing" }).click();
+}
+
+/** Opens one part of the page layout, which shows its layout, its design and where it sits. */
 async function selectPart(panel: Locator, label: string) {
   const row = panel.locator("button[aria-expanded]").filter({ hasText: new RegExp(`^${label}`) });
   if ((await row.getAttribute("aria-expanded")) === "false") await row.click();
@@ -50,6 +59,7 @@ test.describe.configure({ mode: "serial" });
 const username = "ananya-e2e";
 
 test("a new owner sets up, publishes and shares their page", async ({ page, browser, request }) => {
+  test.slow(); // the whole journey in one go
   // The name typed on the landing page is still there after signing in, with a link made from it.
   await page.goto("/");
   await page.getByLabel("Your name").fill("Ananya Rao");
@@ -90,6 +100,15 @@ test("a new owner sets up, publishes and shares their page", async ({ page, brow
   await second.getByLabel("Repository address").fill("https://github.com/ananya-e2e/ledger-voice");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL(/\/app\/profile$/, { timeout: 15_000 });
+
+  // The editor opens on a finished site: design first, and sample content in what is still empty.
+  const sets = page.locator("h2[id^=set-]");
+  await expect(sets.first()).toHaveText("Design");
+  await expect(page.locator("#group-look")).toHaveAttribute("open", "");
+  const first = page.frameLocator('iframe[title^="Preview of your profile"]');
+  await expect(first.locator('[data-section="hero"]')).toHaveAttribute("data-layout", "stage");
+  await expect(first.locator('[data-section="highlights"]')).toBeAttached();
+  await expect(first.getByText("until you fill in Highlights")).toBeAttached();
 
   // Nothing is public until Publish is pressed.
   expect((await request.get(`/${username}`)).status()).toBe(404);
@@ -234,14 +253,16 @@ test("the owner reshapes their site from the editor", async ({ page, request }) 
     expect(page.getByRole("status").filter({ hasText: "All changes saved" }).first()).toBeVisible({ timeout: 10_000 });
 
   await page.goto("/app/profile");
-  await page.locator("#group-site > summary").click();
-  const panel = page.locator("#group-site");
+  await openDesign(page);
+  const panel = designPanel(page);
   // Controls show for the selected part only.
   await expect(panel.getByRole("button", { name: /^(Move|Hide) / })).toHaveCount(0);
   await selectPart(panel, "Highlights");
   await expect(panel.getByRole("button", { name: "Move Highlights up" })).toBeDisabled();
 
   // Covers F3: add a section, which lands above Contact; move it up past Experience, hide Experience.
+  await selectPart(panel, "Skills and tools");
+  await panel.getByRole("button", { name: "Hide Skills and tools" }).click();
   await panel.getByRole("button", { name: "Skills and tools" }).click();
   await selectPart(panel, "Skills and tools");
   await expect(panel.getByRole("button", { name: /^Hide / })).toHaveCount(1);
@@ -250,7 +271,7 @@ test("the owner reshapes their site from the editor", async ({ page, request }) 
   await selectPart(panel, "Experience");
   await panel.getByRole("button", { name: "Hide Experience" }).click();
   await saved();
-  expect(sectionOrder(await site())).toEqual(["highlights", "projects", "skills", "contact"]);
+  expect(sectionOrder(await site())).toEqual(["highlights", "projects", "skills", "education", "contact"]);
   // What was hidden says so on its own row, with the way back.
   const experience = page.locator("#group-experience");
   await expect(experience.locator("> summary")).toContainText("2 roles, not on your site");
@@ -287,11 +308,11 @@ test("the owner reshapes their site from the editor", async ({ page, request }) 
 
 test("the owner changes their theme and writes their own CSS", async ({ page, request, browser }) => {
   const site = async () => (await request.get(`/${username}`)).text();
-  const panel = page.locator("#group-site");
+  const panel = designPanel(page);
   const setColor = (label: string, value: string) => pickColour(panel, label, value);
 
   await page.goto("/app/profile");
-  await page.locator("#group-site > summary").click();
+  await openDesign(page);
 
   // The card checks below need the card on the page; the automatic look may have picked the layout without it.
   await selectPart(panel, "Contact");
@@ -375,11 +396,14 @@ test("the editor's preview follows the theme without reloading, and a failed sav
   const frame = page.locator('iframe[title^="Preview of your profile"]');
   const preview = async () => (await (await frame.elementHandle())!).contentFrame().then((f) => f!);
   const background = async () =>
-    (await preview()).evaluate(() => getComputedStyle(document.querySelector("[data-site-root]")!).backgroundColor);
+    (await preview()).evaluate(() => {
+      const root = document.querySelector("[data-site-root]");
+      return root ? getComputedStyle(root).backgroundColor : "still loading";
+    });
 
   await page.goto("/app/profile");
-  const panel = page.locator("#group-site");
-  await page.locator("#group-site > summary").click();
+  const panel = designPanel(page);
+  await openDesign(page);
   await expect(page.frameLocator('iframe[title^="Preview of your profile"]').locator("[data-site-root]")).toBeVisible();
 
   // A colour change shows in the same document: no reload.
@@ -422,8 +446,8 @@ test("the CSS panel refuses an oversize sheet and the switch stops it being serv
   const served = async () => (await site()).includes("data-owner-css");
 
   await page.goto("/app/profile");
-  const panel = page.locator("#group-site");
-  await page.locator("#group-site > summary").click();
+  const panel = designPanel(page);
+  await openDesign(page);
   await panel.locator("summary", { hasText: "Advanced: custom CSS" }).click();
   const advanced = panel
     .locator("details", { has: page.locator("summary", { hasText: "Advanced: custom CSS" }) })
@@ -489,8 +513,8 @@ test("a change made while a theme switch is saving never leaves the editor on th
 }) => {
   const site = async () => (await request.get(`/${username}`)).text();
   await page.goto("/app/profile");
-  const panel = page.locator("#group-site");
-  await page.locator("#group-site > summary").click();
+  const panel = designPanel(page);
+  await openDesign(page);
   const theme = (name: string) => panel.getByRole("button", { name: new RegExp(`^(Aa)?\\s*${name}`) }).first();
   const pressed = (name: string, on: boolean) =>
     expect(theme(name)).toHaveAttribute("aria-pressed", on ? "true" : "false");
@@ -524,8 +548,8 @@ test("a change made while a theme switch is saving never leaves the editor on th
 
 test("typing in the CSS panel is never lost to an upload or a save already on its way", async ({ page, request }) => {
   await page.goto("/app/profile");
-  const panel = page.locator("#group-site");
-  await page.locator("#group-site > summary").click();
+  const panel = designPanel(page);
+  await openDesign(page);
   await panel.locator("summary", { hasText: "Advanced: custom CSS" }).click();
   const advanced = panel
     .locator("details", { has: page.locator("summary", { hasText: "Advanced: custom CSS" }) })
@@ -564,9 +588,9 @@ test("typing in the CSS panel is never lost to an upload or a save already on it
 
 test("the owner designs each part of the page, and tries another look and back", async ({ page, request, browser }) => {
   const site = async () => (await request.get(`/${username}?css=off`)).text();
-  const panel = page.locator("#group-site");
+  const panel = designPanel(page);
   await page.goto("/app/profile");
-  await page.locator("#group-site > summary").click();
+  await openDesign(page);
 
   // An introduction, a header and a footer of their own.
   await selectPart(panel, "Introduction");
@@ -707,7 +731,7 @@ test("the owner picks a look and a section design in the library, and later edit
   // Leave the page as the next tests expect it, without the empty widget.
   await page.goto("/app/profile");
   await page.locator("#group-site > summary").click();
-  await selectPart(page.locator("#group-site"), "Working on now");
+  await selectPart(designPanel(page), "Working on now");
   await page.locator("#group-site").getByRole("button", { name: "Hide Working on now" }).click();
   await expect(page.getByText("All changes saved").first()).toBeVisible();
 });
@@ -749,8 +773,8 @@ test("the owner adds a gallery, a before-and-after and a booking link", async ({
   const site = async () => (await request.get(`/${username}?css=off`)).text();
   const file = (name: string) => ({ name, mimeType: "image/png", buffer: PNG });
   await page.goto("/app/profile");
-  await page.locator("#group-site > summary").click();
-  const panel = page.locator("#group-site");
+  await openDesign(page);
+  const panel = designPanel(page);
   await panel.getByRole("button", { name: "Gallery", exact: true }).click();
 
   // The preview shows it straight away, marked as sample content that readers never get.
@@ -860,8 +884,8 @@ test("the owner adds a video, companies, current work, questions and counting nu
   await highlights.getByRole("button", { name: "Add a highlight" }).click();
   await highlights.getByLabel("Number", { exact: true }).last().fill("12,000+");
   await highlights.getByLabel("What it measures").last().fill("merchants served");
-  await page.locator("#group-site > summary").click();
-  const panel = page.locator("#group-site");
+  await openDesign(page);
+  const panel = designPanel(page);
   const add = panel.getByRole("button", { name: "Highlights", exact: true });
   if (await add.count()) await add.click();
   await selectPart(panel, "Highlights");
@@ -920,7 +944,7 @@ test("the owner works on the page itself: opens a part, adds one between two, dr
 }) => {
   const order = async () => sectionOrder(await (await request.get(`/${username}?css=off`)).text());
   await page.goto("/app/profile");
-  const panel = page.locator("#group-site");
+  const panel = designPanel(page);
   const preview = page.frameLocator('iframe[title^="Preview of your profile"]');
   const previewed = () =>
     preview.locator('main > [data-section]:not([data-section="hero"])').evaluateAll((all) => all.map((el) => el.id));
@@ -1039,4 +1063,64 @@ test("changing the link keeps the old one forwarding", async ({ page, request })
   await page.goto(`/${username}`);
   expect(new URL(page.url()).pathname).toBe(`/${moved}`);
   await expect(page.getByText("Ananya Rao").first()).toBeVisible();
+});
+
+test("the owner renames and reorders skills while adding them", async ({ page, request }) => {
+  await page.goto("/app/profile");
+  await page.locator("#group-skills > summary").click();
+  const group = page.locator("#group-skills");
+  const chips = group.locator("li[data-tag]");
+  const names = () => chips.evaluateAll((all) => all.map((el) => (el as HTMLElement).dataset.tag));
+  while (await chips.count())
+    await group
+      .getByRole("button", { name: /^Remove / })
+      .first()
+      .click();
+
+  const add = group.getByLabel("Skills", { exact: true });
+  await add.fill("Figma, Research");
+  await add.press("Enter");
+  await add.fill("Writing");
+  await add.press("Enter");
+  expect(await names()).toEqual(["Figma", "Research", "Writing"]);
+
+  // Rename in place from the keyboard. A name that is taken is refused; Escape keeps the old one.
+  await group.getByRole("button", { name: "Research, rename or move" }).press("Enter");
+  await page.keyboard.type("User research");
+  await page.keyboard.press("Enter");
+  expect(await names()).toEqual(["Figma", "User research", "Writing"]);
+  await group.getByRole("button", { name: "Writing, rename or move" }).click();
+  await page.keyboard.type("figma");
+  await page.keyboard.press("Enter");
+  await expect(group.getByRole("alert")).toContainText("already in the list");
+  await page.keyboard.press("Escape");
+  expect(await names()).toEqual(["Figma", "User research", "Writing"]);
+
+  // Move with the buttons, which leave the name open, then by dragging.
+  await group.getByRole("button", { name: "Figma, rename or move" }).click();
+  await group.getByRole("button", { name: "Move Figma later" }).click();
+  await expect(group.getByLabel("Rename Figma")).toBeVisible();
+  await page.keyboard.press("Enter");
+  expect(await names()).toEqual(["User research", "Figma", "Writing"]);
+  await group.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const [from, to] = [(await chips.nth(2).boundingBox())!, (await chips.nth(0).boundingBox())!];
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 10, to.y + to.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(names).toEqual(["Writing", "User research", "Figma"]);
+
+  // Removing can be undone, in the same place, and readers get the same order.
+  await group.getByRole("button", { name: "Remove User research" }).click();
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await expect.poll(names).toEqual(["Writing", "User research", "Figma"]);
+  await expect
+    .poll(
+      async () => {
+        const html = await (await request.get(`/${username}?css=off`)).text();
+        return /<section id="skills"[\s\S]*?<\/section>/.exec(html)?.[0].replace(/<[^>]+>/g, " ") ?? "";
+      },
+      { timeout: 10_000 },
+    )
+    .toMatch(/Writing[\s\S]*User research[\s\S]*Figma/);
 });

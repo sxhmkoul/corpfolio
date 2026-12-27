@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import type { ProfileData, SiteHero } from "@/lib/profile/schema";
 import {
+  HERO_ENTER,
   HERO_LAYOUTS,
   HERO_SURFACES,
   SECTION_STYLE,
@@ -35,11 +36,14 @@ const PLANS: Record<HeroLayout, ReactNode> = {
     bar(5, 13, 54),
     ...[18, 23, 28, 33].flatMap((y) => [bar(5, y, 9), bar(20, y, 34 - (y % 4) * 4)]),
   ],
+  stage: [picture(29, 0, 7, 24), picture(38, 0, 7, 28), picture(47, 0, 7, 24), bar(5, 18, 40, 9), bar(5, 32, 20)],
 };
 
 /** What a design is still waiting for, in the owner's words, or null when it can be shown. */
 function missing(data: ProfileData): string | null {
   const { layout, image } = data.site.hero;
+  if (layout === "stage" && data.site.art === "none")
+    return "Choose a sculpture under Look to see this design. Until then your site shows Statement.";
   if (layout === "photo" && !image) return "Add a photo to see this design. Until then your site shows Statement.";
   const pictured = data.projects.some((p) => !p.confidential && (p.imageKey || (p.kind === "site" && p.shotKey)));
   if (layout === "cover" && !image && !pictured)
@@ -50,7 +54,15 @@ function missing(data: ProfileData): string | null {
 }
 
 /** The introduction's design: which plan, the picture it needs, its background and spacing. */
-export function HeroDesign({ data, onChange }: { data: ProfileData; onChange: (patch: Partial<SiteHero>) => void }) {
+export function HeroDesign({
+  data,
+  onLayout,
+  onChange,
+}: {
+  data: ProfileData;
+  onLayout: (layout: HeroLayout) => void;
+  onChange: (patch: Partial<SiteHero>) => void;
+}) {
   const hero = data.site.hero;
   const waiting = missing(data);
   return (
@@ -64,7 +76,7 @@ export function HeroDesign({ data, onChange }: { data: ProfileData; onChange: (p
               type="button"
               aria-pressed={selected}
               title={HERO_LAYOUTS[key].hint}
-              onClick={() => onChange({ layout: key })}
+              onClick={() => onLayout(key)}
               className={cn(
                 "flex flex-col border-2 bg-card text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
                 selected ? "border-ink" : "border-rule hover:border-rule-strong",
@@ -100,12 +112,22 @@ export function HeroDesign({ data, onChange }: { data: ProfileData; onChange: (p
           options={Object.fromEntries(HERO_SURFACES.map((s) => [s, SECTION_STYLE.surface.options[s]]))}
           onChange={(surface) => onChange({ surface: surface as HeroSurface })}
         />
-        <OptionSelect
-          label="Spacing"
-          value={hero.space}
-          options={SECTION_STYLE.space.options}
-          onChange={(space) => onChange({ space: space as SiteHero["space"] })}
-        />
+        {/* The sculpture fills the screen, so it has a movement of its own and no spacing to set. */}
+        {hero.layout === "stage" ? (
+          <OptionSelect
+            label="Movement"
+            value={hero.enter}
+            options={HERO_ENTER}
+            onChange={(enter) => onChange({ enter: enter as SiteHero["enter"] })}
+          />
+        ) : (
+          <OptionSelect
+            label="Spacing"
+            value={hero.space}
+            options={SECTION_STYLE.space.options}
+            onChange={(space) => onChange({ space: space as SiteHero["space"] })}
+          />
+        )}
       </div>
     </div>
   );

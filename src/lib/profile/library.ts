@@ -71,11 +71,28 @@ export function layoutNow(site: Site, part: SitePart): string | null {
   return s && !s.hidden ? s.layout : null;
 }
 
+/** The introduction in another layout. The one that shows a sculpture puts one on a site that has none. */
+export const withHeroLayout = (site: Site, layout: HeroLayout): Site => ({
+  ...site,
+  art: layout === "stage" && site.art === "none" ? "stack" : site.art,
+  hero: { ...site.hero, layout },
+});
+
+/**
+ * Another sculpture, or none. The first one a site gets goes behind the introduction, so choosing it always
+ * changes something the owner can see.
+ */
+export const withArt = (site: Site, art: Site["art"]): Site => ({
+  ...site,
+  art,
+  hero: { ...site.hero, layout: site.art === "none" && art !== "none" ? "stage" : site.hero.layout },
+});
+
 /** Gives one part another layout. A hidden section also joins the page, above Contact. */
 export function choosePart(site: Site, { part, layout }: PartChoice): Site {
   if (part === "header") return { ...site, header: { layout: layout as HeaderLayout } };
   if (part === "footer") return { ...site, footer: { layout: layout as FooterLayout } };
-  if (part === "hero") return { ...site, hero: { ...site.hero, layout: layout as HeroLayout } };
+  if (part === "hero") return withHeroLayout(site, layout as HeroLayout);
   const hidden = site.sections.some((s) => s.key === part && s.hidden);
   const sections = hidden ? addSection(site.sections, part) : site.sections;
   return {
