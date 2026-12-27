@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { careerOf } from "@/lib/profile/career";
 import type { ProfileData, SiteHero } from "@/lib/profile/schema";
 import {
   HERO_ENTER,
@@ -37,6 +38,14 @@ const PLANS: Record<HeroLayout, ReactNode> = {
     ...[18, 23, 28, 33].flatMap((y) => [bar(5, y, 9), bar(20, y, 34 - (y % 4) * 4)]),
   ],
   stage: [picture(29, 0, 7, 24), picture(38, 0, 7, 28), picture(47, 0, 7, 24), bar(5, 18, 40, 9), bar(5, 32, 20)],
+  career: [
+    picture(5, 12, 14, 7),
+    picture(20, 8, 16, 11),
+    picture(37, 3, 22, 16),
+    bar(5, 20, 54, 1),
+    bar(5, 24, 40, 7),
+    bar(5, 34, 20),
+  ],
 };
 
 /** What a design is still waiting for, in the owner's words, or null when it can be shown. */
@@ -48,6 +57,10 @@ function missing(data: ProfileData): string | null {
   const pictured = data.projects.some((p) => !p.confidential && (p.imageKey || (p.kind === "site" && p.shotKey)));
   if (layout === "cover" && !image && !pictured)
     return "Add a picture here or on a project to see this design. Until then your site shows Statement.";
+  if (layout === "career" && careerOf(data.experience, Infinity).length === 0)
+    return "Add a job with its dates to see this design. Until then your site shows Statement.";
+  if (layout === "career" && data.site.sections.some((s) => s.key === "experience" && s.hidden))
+    return "Show Experience on your page to see this design. Until then your site shows Statement.";
   if (layout === "strip" && data.projects.length === 0)
     return "Add a project to see this design. Until then your site shows Statement.";
   return null;
@@ -112,8 +125,8 @@ export function HeroDesign({
           options={Object.fromEntries(HERO_SURFACES.map((s) => [s, SECTION_STYLE.surface.options[s]]))}
           onChange={(surface) => onChange({ surface: surface as HeroSurface })}
         />
-        {/* The sculpture fills the screen, so it has a movement of its own and no spacing to set. */}
-        {hero.layout === "stage" ? (
+        {/* These two fill the screen, so they have a movement of their own and no spacing to set. */}
+        {hero.layout === "stage" || hero.layout === "career" ? (
           <OptionSelect
             label="Movement"
             value={hero.enter}

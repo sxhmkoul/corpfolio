@@ -12,6 +12,7 @@ export const HEADER_LAYOUTS = {
   band: "Solid band",
   index: "Index",
   over: "Over the introduction",
+  follow: "Follows the reader",
 } as const;
 export type HeaderLayout = keyof typeof HEADER_LAYOUTS;
 
@@ -24,6 +25,7 @@ export const HERO_LAYOUTS = {
   strip: { label: "Work strip", hint: "A row of your projects right under your name." },
   resume: { label: "Fact sheet", hint: "Compact, like the top of a résumé." },
   stage: { label: "Sculpture", hint: "Your name across a sculpture, lit in your own colours." },
+  career: { label: "Career line", hint: "Your jobs drawn to scale above your name. Readers can move along them." },
 } as const;
 export type HeroLayout = keyof typeof HERO_LAYOUTS;
 

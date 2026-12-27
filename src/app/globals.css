@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "../components/site/site.css" layer(components);
+@import "../components/site/measured.css" layer(components);
 
 /* Light only: dark: utilities from shadcn components never apply. */
 @custom-variant dark (&:is(.dark *));

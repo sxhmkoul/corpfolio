@@ -1,14 +1,34 @@
+import { careerOf, monthOf } from "@/lib/profile/career";
 import { dateRange } from "@/lib/profile/views";
+import { CareerScale } from "../career-scale";
 import type { SectionProps } from "../types";
 import { display, muted } from "../ui";
 
 /**
  * timeline: each role with its points. compact: one line per role, for long careers. roles: two across,
- * each under its own line. companies: the company set large, for well-known names.
+ * each under its own line. companies: the company set large, for well-known names. scale: every job on one
+ * scale of time, as long as it lasted.
  */
 export function Experience({ ctx, layout }: SectionProps) {
   const jobs = ctx.profile.data.experience;
   const points = (e: (typeof jobs)[number]) => e.bullets.filter(Boolean);
+  if (layout === "scale") {
+    const updated = monthOf(new Date(ctx.updatedAt));
+    const career = careerOf(jobs, updated);
+    return (
+      <CareerScale
+        updated={updated}
+        rows={jobs.map((e) => ({
+          id: e.id,
+          role: e.role || e.company,
+          where: [e.role && e.company, e.location].filter(Boolean).join(", "),
+          dates: dateRange(e.start, e.end),
+          points: points(e),
+          job: career.find((j) => j.id === e.id) ?? null,
+        }))}
+      />
+    );
+  }
   if (layout === "roles") {
     return (
       <ol data-items="" className="grid gap-x-10 gap-y-12 md:grid-cols-2">

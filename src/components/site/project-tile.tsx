@@ -174,7 +174,8 @@ export function ProjectMeta({ p }: { p: Project }) {
 const FITS = 180;
 
 type Row = readonly [term: string, text: string];
-const storyOf = (p: Project): Row[] =>
+/** The parts of a case study the owner has written, in the order they happened. */
+export const storyOf = (p: Project): Row[] =>
   (
     [
       ["The problem", p.problem],
@@ -183,7 +184,7 @@ const storyOf = (p: Project): Row[] =>
     ] as const
   ).filter(([, text]) => text);
 
-const hasImages = (p: Project) => p.kind === "writeup" && p.images.length > 0;
+export const hasImages = (p: Project) => p.kind === "writeup" && p.images.length > 0;
 
 /** Opens the rest of a project where it stands. It needs no script, so it always works. */
 function ReadMore({ p, children }: { p: Project; children?: ReactNode }) {

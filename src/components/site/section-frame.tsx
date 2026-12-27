@@ -10,7 +10,7 @@ import { display } from "./ui";
 
 const HEADING: Record<SiteSection["heading"], string> = {
   above: `${display} mb-(--site-heading-gap) text-[clamp(1.6rem,3vw,2.25rem)] leading-tight sm:mb-[calc(var(--site-heading-gap)*1.4)]`,
-  side: `${display} mb-(--site-heading-gap) text-[length:min(clamp(1.6rem,3vw,2.25rem),calc(14rem/(var(--units)*var(--site-glyph))))] leading-tight md:sticky md:top-8 md:mb-0 md:self-start`,
+  side: `${display} mb-(--site-heading-gap) text-[length:min(clamp(1.6rem,3vw,2.25rem),calc(14rem/(var(--units)*var(--site-glyph))))] leading-tight md:sticky md:top-(--site-aside-top,2rem) md:mb-0 md:self-start`,
   large: `${display} mb-(--site-heading-gap) text-[length:min(clamp(2.75rem,9vw,6.5rem),calc(100cqi/(var(--units)*var(--site-glyph))))] leading-[0.95] text-balance sm:mb-[calc(var(--site-heading-gap)*1.4)]`,
   quiet: `${display} mb-(--site-heading-gap) text-[clamp(1.3rem,2vw,1.5rem)] leading-tight`,
 };
@@ -50,7 +50,7 @@ export function SectionFrame({
       data-width={section.width}
       data-space={section.space}
       data-enter={section.enter}
-      className="relative scroll-mt-6"
+      className="relative scroll-mt-(--site-anchor-top,1.5rem)"
     >
       {surface === "image" && (
         <div aria-hidden className="absolute inset-0 overflow-hidden">

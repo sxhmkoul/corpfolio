@@ -95,8 +95,8 @@ export const SECTION_LABELS: Record<SectionKey, string> = {
 
 /** Each section's layouts; the first is the default. Every layout works under every theme. */
 export const SECTION_LAYOUTS = {
-  projects: ["grid", "showcase", "stack", "feature", "index", "rail"],
-  experience: ["timeline", "compact", "roles", "companies"],
+  projects: ["grid", "showcase", "stack", "feature", "index", "rail", "steps"],
+  experience: ["timeline", "compact", "roles", "companies", "scale"],
   highlights: ["stats", "inline", "counter"],
   services: ["cards", "list"],
   testimonials: ["quotes", "grid", "wall"],
@@ -111,7 +111,7 @@ export const SECTION_LAYOUTS = {
   now: ["statement", "list"],
   faq: ["accordion", "open"],
   booking: ["banner", "details"],
-  contact: ["card", "simple"],
+  contact: ["card", "simple", "address"],
 } as const satisfies Record<SectionKey, readonly [string, ...string[]]>;
 export type SectionLayout<K extends SectionKey = SectionKey> = (typeof SECTION_LAYOUTS)[K][number];
 
@@ -149,6 +149,9 @@ export const LAYOUT_LABELS: Record<string, string> = {
   accordion: "Fold open",
   open: "All open",
   wall: "Set large",
+  steps: "Step by step",
+  scale: "To scale",
+  address: "Large address",
 };
 
 export const VIEW_KEYS = ["recruiter", "client"] as const;

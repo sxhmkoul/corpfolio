@@ -10,6 +10,7 @@ import {
   type SectionKey,
   type SectionLayout,
 } from "./schema";
+import { careerOf } from "./career";
 import { addSection } from "./site-order";
 import { FOOTER_LAYOUTS, HEADER_LAYOUTS, HERO_LAYOUTS } from "./site-options";
 import type { FooterLayout, HeaderLayout, HeroLayout } from "./site-options";
@@ -172,6 +173,7 @@ export function withSample(data: ProfileData, { part, layout }: PartChoice): { d
     const image = picture(layout === "photo" ? "portrait" : "harbour");
     return { data: { ...data, site: { ...data.site, hero: { ...data.site.hero, image } } }, sample: true };
   }
+  if (layout === "career" && careerOf(seen.experience, Infinity).length === 0) return filled("experience");
   return layout === "strip" && seen.projects.length === 0 ? filled("projects") : own;
 }
 
@@ -202,7 +204,8 @@ export function sectionPreview(data: ProfileData, keys: readonly unknown[]) {
 export function partPreview(data: ProfileData, choice: PartChoice): ProfileData {
   const { data: shown } = withSample(data, choice);
   const site = choosePart(shown.site, choice);
-  const wanted = (key: SectionKey) => key === choice.part || (choice.part === "hero" && key === "projects");
+  const wanted = (key: SectionKey) =>
+    key === choice.part || (choice.part === "hero" && (key === "projects" || key === "experience"));
   return {
     ...shown,
     views: { recruiter: { hidden: [] }, client: { hidden: [] } },

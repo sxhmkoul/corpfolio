@@ -1,11 +1,13 @@
 import type { CSSProperties } from "react";
 import { BusinessCard } from "@/components/business-card";
 import { mediaUrl } from "@/lib/media/url";
+import { careerOf, monthOf } from "@/lib/profile/career";
 import { statusLabel, workSetup } from "@/lib/profile/format";
 import type { Project } from "@/lib/profile/schema";
 import type { HeroLayout } from "@/lib/profile/site-options";
 import { cn } from "@/lib/utils";
 import { Artwork, MOVING, coverFor } from "../artwork";
+import { CareerLine } from "../career-line";
 import { contactLinks } from "../contacts";
 import { FitName, fitWithin } from "../fit-name";
 import { ProjectImage } from "../project-image";
@@ -238,6 +240,45 @@ function Stage({ ctx }: { ctx: SiteContext }) {
   );
 }
 
+/** The jobs this reader can see elsewhere on the page, as time. Like a project, one its view hides is not hinted at. */
+const shownCareer = ({ profile, updatedAt }: SiteContext) =>
+  profile.sections.includes("experience") ? careerOf(profile.data.experience, monthOf(new Date(updatedAt))) : [];
+
+/** The owner's career to scale fills the first screen, over their name. One line draws both as the page opens. */
+function Career({ ctx }: { ctx: SiteContext }) {
+  const b = ctx.profile.data.basics;
+  const words = nameOf(ctx).split(/\s+/).filter(Boolean).length;
+  return (
+    <>
+      <div data-part="career">
+        <div className={cn(frame, "flex w-full flex-1 flex-col pb-8 md:pb-12")}>
+          <CareerLine
+            jobs={shownCareer(ctx)}
+            updated={monthOf(new Date(ctx.updatedAt))}
+            idle={b.status === "not_looking" ? "" : statusLabel(b)}
+          />
+          <div className={cn(fitWithin, "site-drawn pt-7 md:pt-9")}>
+            <FitName
+              as="h1"
+              name={nameOf(ctx)}
+              max={`min(${STAGE_NAME[words] ?? "7rem"},21svh)`}
+              className="leading-[0.92] text-balance"
+            />
+          </div>
+          <div className="site-after mt-6 grid gap-x-16 gap-y-6 md:mt-8 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+            <div className="flex flex-col gap-3">
+              <Headline ctx={ctx} />
+              <Facts ctx={ctx} />
+            </div>
+            <Actions ctx={ctx} />
+          </div>
+        </div>
+      </div>
+      <Statement ctx={ctx} />
+    </>
+  );
+}
+
 /** The owner's summary as an opening statement. Its words light up as the reader scrolls to them. */
 function Statement({ ctx }: { ctx: SiteContext }) {
   const { summary } = ctx.profile.data.basics;
@@ -404,6 +445,7 @@ export function drawn(ctx: SiteContext): HeroLayout {
   if (layout === "cover" && !coverPicture(ctx)) return "standard";
   if (layout === "strip" && shownProjects(ctx).length === 0) return "standard";
   if (layout === "stage" && !ctx.art) return "standard";
+  if (layout === "career" && shownCareer(ctx).length === 0) return "standard";
   return layout;
 }
 
@@ -419,7 +461,7 @@ export function Hero({ ctx }: { ctx: SiteContext }) {
       data-layout={layout}
       data-surface={surface}
       data-space={gap}
-      data-enter={layout === "stage" ? enter : undefined}
+      data-enter={layout === "stage" || layout === "career" ? enter : undefined}
     >
       {layout === "standard" && <Standard ctx={ctx} />}
       {layout === "poster" && <Poster ctx={ctx} />}
@@ -428,6 +470,7 @@ export function Hero({ ctx }: { ctx: SiteContext }) {
       {layout === "card" && <CardStage ctx={ctx} />}
       {layout === "strip" && <Strip ctx={ctx} projects={shownProjects(ctx)} />}
       {layout === "stage" && <Stage ctx={ctx} />}
+      {layout === "career" && <Career ctx={ctx} />}
       {layout === "resume" && <FactSheet ctx={ctx} />}
     </section>
   );

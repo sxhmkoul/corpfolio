@@ -233,6 +233,19 @@ describe("site design", () => {
     expect(covers(render(design(two, { art: "none" })))).toBe(0);
   });
 
+  it("draws the career only from jobs the reader can see, and falls back without any", () => {
+    const d = design(sampleProfile, { hero: { layout: "career" } });
+    expect(hero(render(d))).toContain('data-part="career"');
+    const undated = { ...d, experience: d.experience.map((e) => ({ ...e, start: "" })) };
+    const hidden = { ...d, views: { recruiter: { hidden: ["experience"] } } };
+    for (const data of [undated, hidden]) {
+      const html = hero(render(profileDataSchema.parse(data)));
+      expect(html).not.toContain('data-part="career"');
+      expect(html).not.toContain("Northwind Pay");
+      expect(html).toContain("Download résumé");
+    }
+  });
+
   it("never shows private or hidden work in the introduction", () => {
     for (const layout of ["cover", "strip"]) {
       const d = design(pics, { hero: { layout } });

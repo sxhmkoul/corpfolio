@@ -2,6 +2,7 @@ import type { HeaderLayout } from "@/lib/profile/site-options";
 import { contactHref } from "../contacts";
 import { sectionHeading } from "../headings";
 import { SiteMenu } from "../site-menu";
+import { SiteTrail } from "../site-trail";
 import type { SiteContext } from "../types";
 import { cn } from "@/lib/utils";
 import { display, frame, SiteButton } from "../ui";
@@ -11,6 +12,7 @@ import { drawn } from "./hero";
  * Always present: the owner's name, the sections on this page, and the quickest way to reach them.
  * bar: one line, with a menu on phones. band: the same on a solid, inverted band. index: every section in its
  * own ruled cell. over: the bar without its line, lying over the introduction when that has a sculpture behind it.
+ * follow: stays at the top, marks the section being read, and fills its lower edge as the page goes by.
  */
 export function SiteHeader({ ctx, layout }: { ctx: SiteContext; layout: HeaderLayout }) {
   const { data, sections } = ctx.profile;
@@ -51,6 +53,24 @@ export function SiteHeader({ ctx, layout }: { ctx: SiteContext; layout: HeaderLa
             </ul>
           </nav>
         )}
+      </header>
+    );
+  }
+  if (layout === "follow") {
+    return (
+      <header data-section="header" data-layout={layout}>
+        <div className={`${frame} flex h-full items-center justify-between gap-6`}>
+          {name}
+          {nav.length > 0 && <SiteTrail items={nav.map((k) => ({ id: k, label: sectionHeading(data, k) }))} />}
+          {touch}
+          {menu && (
+            <SiteMenu
+              items={sections.map((k) => ({ href: `#${k}`, label: sectionHeading(data, k) }))}
+              contact={contact}
+            />
+          )}
+        </div>
+        <div aria-hidden className="site-progress" />
       </header>
     );
   }

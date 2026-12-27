@@ -3,6 +3,7 @@ import type { FontPairingKey, HeadingWeight, TemplateKey } from "./schema";
 import type { SiteLook } from "./site-look";
 import { STYLE_OPTIONS } from "./site-options";
 import type { ArtworkKey, FooterLayout, HeaderLayout, HeroLayout, HeroSurface, SectionStyle } from "./site-options";
+import { careerOf } from "./career";
 import { hasContent } from "./views";
 
 /**
@@ -31,6 +32,8 @@ export const PALETTES = {
   oxblood: { bg: "#3a0f16", ink: "#f6e9e7", accent: "#f0b8a0" },
   plum: { bg: "#241a2e", ink: "#efe9f3", accent: "#c9a7ea" },
   cobalt: { bg: "#14349c", ink: "#ffffff", accent: "#ffd84d" },
+  survey: { bg: "#e9eef0", ink: "#10181c", accent: "#c22a0c" },
+  night: { bg: "#0b0e11", ink: "#eef1f2", accent: "#ff6a3d" },
 } as const satisfies Record<string, Colors>;
 export type PaletteKey = keyof typeof PALETTES;
 
@@ -58,7 +61,7 @@ type Recipe = {
   sections: Partial<Record<SectionKey, SectionLook[]>>;
 };
 
-type Facts = { photo: boolean; pictures: number };
+type Facts = { photo: boolean; pictures: number; dated: boolean };
 
 export const RECIPES: Record<string, Recipe> = {
   monument: {
@@ -97,6 +100,42 @@ export const RECIPES: Record<string, Recipe> = {
       faq: [{ layout: "accordion", heading: "side" }],
       booking: [{ layout: "banner", surface: "accent" }],
       contact: [{ layout: "card", surface: "art", space: "roomy" }],
+    },
+  },
+  measured: {
+    name: "Measured",
+    blurb: "A line draws your page, then runs along your career, to scale. Readers can move it.",
+    needs: "a job in your experience with the dates you were there",
+    fits: (f) => f.dated,
+    template: "studio",
+    palettes: ["survey", "cobalt", "night", "white", "forest", "steel", "navy", "oxblood"],
+    fonts: ["archivo", "space-grotesk", "barlow-condensed", "plex-mono"],
+    weights: ["regular", "bold", undefined],
+    density: "airy",
+    header: ["follow"],
+    hero: [{ layout: "career" }],
+    footer: ["line"],
+    base: { heading: "above", divider: "line", enter: "unfold" },
+    sections: {
+      highlights: [{ layout: "counter", heading: "quiet" }],
+      projects: [{ layout: "steps", heading: "large" }],
+      experience: [
+        { layout: "scale", heading: "large", surface: "invert" },
+        { layout: "scale", heading: "large", surface: "tint" },
+      ],
+      services: [{ layout: "list", heading: "side" }],
+      testimonials: [{ layout: "wall", heading: "quiet" }],
+      skills: [{ layout: "wall", heading: "quiet" }],
+      education: [{ layout: "list", heading: "side" }],
+      certifications: [{ layout: "list", heading: "side" }],
+      writing: [{ layout: "list", heading: "side" }],
+      gallery: [{ layout: "mosaic", width: "wide" }, { layout: "rail" }],
+      video: [{ layout: "wide" }],
+      logos: [{ layout: "names", heading: "quiet" }],
+      now: [{ layout: "statement", surface: "tint", heading: "quiet" }],
+      faq: [{ layout: "accordion", heading: "side" }],
+      booking: [{ layout: "banner", surface: "tint" }],
+      contact: [{ layout: "address", heading: "quiet", surface: "accent" }],
     },
   },
   broadsheet: {
@@ -491,6 +530,8 @@ function factsOf(data: ProfileData): Facts {
   return {
     photo: Boolean(data.site.hero.image),
     pictures: projects.filter((p) => p.imageKey || (p.kind === "site" && p.shotKey)).length,
+    // Any time later than every job will do: it only asks whether there are dates to draw.
+    dated: careerOf(data.experience, Infinity).length > 0,
   };
 }
 
@@ -528,7 +569,7 @@ function dress(data: ProfileData, key: string, pick: Pick1): MadeLook {
         layout: hero.layout,
         surface: hero.surface ?? "plain",
         space: "normal",
-        enter: hero.layout === "stage" ? "unveil" : "none",
+        enter: hero.layout === "stage" || hero.layout === "career" ? "unveil" : "none",
       },
       art: r.art ? pick(r.art) : "none", // picked last, so looks made before sculptures existed stay the same
       sections,

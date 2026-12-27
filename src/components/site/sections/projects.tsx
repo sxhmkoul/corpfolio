@@ -12,6 +12,7 @@ import {
   Tags,
   WriteupImages,
 } from "../project-tile";
+import { ProjectSteps } from "../project-steps";
 import { evenColumns } from "../rows";
 import { cn } from "@/lib/utils";
 import { display } from "../ui";
@@ -19,7 +20,7 @@ import { display } from "../ui";
 /**
  * grid: tiles side by side. showcase: one per row with a large picture. stack: full case studies.
  * feature: the first project large, the rest three across. index: titles as a ruled list. rail: one row,
- * scrolled sideways.
+ * scrolled sideways. steps: one a row, its story opening step by step beside its picture or its figure.
  */
 export function Projects({ ctx, layout }: SectionProps) {
   const projects = ctx.profile.data.projects;
@@ -70,6 +71,7 @@ export function Projects({ ctx, layout }: SectionProps) {
       </div>
     );
   }
+  if (layout === "steps") return <ProjectSteps ctx={ctx} />;
   if (layout === "index") {
     return (
       <ul data-items="" className="border-b border-(--site-ink)">
