@@ -2,9 +2,16 @@
 const box = (c, h, r = [0, 0, 0]) => ({ c, h, r });
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 
-const stack = range(15).map((i) =>
-  box([0, 0.13 + i * 0.262, 0], [1.02 - i * 0.012, 0.115, 1.02 - i * 0.012], [i * 5.2 - 24, 0, 0]),
-);
+/** The stack at a moment of its twist: 0 is how it stands, 1 is wound as far as it goes. */
+const stackAt = (t) =>
+  range(15).map((i) =>
+    box(
+      [0, 0.13 + i * 0.262, 0],
+      [1.02 - i * 0.012, 0.115, 1.02 - i * 0.012],
+      [i * (5.2 + 4.6 * t) - 24 + 14 * t, 0, 0],
+    ),
+  );
+const stack = stackAt(0);
 
 const fins = range(23).map((i) => {
   const t = i / 22;
@@ -94,6 +101,8 @@ const arcade = range(6).flatMap((k) => {
 
 const V = (eye, at, fov) => ({ eye, at, fov });
 const L = (at, more = {}) => ({ at, ...more });
+/** Sculptures that move as the page is scrolled: their boxes at each moment from 0 to 1. */
+export const MOVES = { stack: stackAt };
 export const SCENES = {
   stack: {
     boxes: stack,

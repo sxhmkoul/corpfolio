@@ -5,13 +5,14 @@ import { statusLabel, workSetup } from "@/lib/profile/format";
 import type { Project } from "@/lib/profile/schema";
 import type { HeroLayout } from "@/lib/profile/site-options";
 import { cn } from "@/lib/utils";
-import { Artwork, coverFor } from "../artwork";
+import { Artwork, MOVING, coverFor } from "../artwork";
 import { contactLinks } from "../contacts";
 import { FitName, fitWithin } from "../fit-name";
 import { ProjectImage } from "../project-image";
 import { tileImage } from "../project-media";
 import { ProjectThumb } from "../project-tile";
 import { StageLights } from "../stage-lights";
+import { StageMoves } from "../stage-moves";
 import type { SiteContext } from "../types";
 import { display, frame, link, muted, prose, SiteButton, tap } from "../ui";
 
@@ -199,10 +200,12 @@ function Stage({ ctx }: { ctx: SiteContext }) {
           art={art.key}
           tone={art.tones[ctx.profile.data.site.hero.surface]}
           eager
+          moves={MOVING.includes(art.key)}
           sizes="(min-width: 48rem) 70rem, 120vw"
         />
         <div aria-hidden className="site-scrim" />
         <StageLights />
+        {MOVING.includes(art.key) && <StageMoves art={art.key} />}
         <div className={cn(frame, "relative w-full pt-[min(55svh,29rem)] pb-10 md:pt-32 md:pb-14")}>
           <div className={fitWithin}>
             <FitName

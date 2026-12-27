@@ -28,6 +28,13 @@ export function StageLights() {
       });
     }
 
+    /** The still picture, and the moving one over it when there is one (StageMoves). */
+    const light = (still: HTMLElement, opacity: number, transform: string) => {
+      for (const layer of still.parentElement!.children) {
+        (layer as HTMLElement).style.opacity = String(opacity);
+        (layer as HTMLElement).style.transform = transform;
+      }
+    };
     const now = { x: 0, y: 0 };
     const goal = { x: 0, y: 0 };
     let frame = 0;
@@ -37,11 +44,9 @@ export function StageLights() {
       last = time;
       now.x += (goal.x - now.x) * share;
       now.y += (goal.y - now.y) * share;
-      key.style.opacity = String(1 - 0.62 * Math.max(0, now.x));
-      fill.style.opacity = String(0.85 + (now.x > 0 ? 0.15 : 0.65) * now.x);
       const move = `translate3d(${(-14 * now.x).toFixed(2)}px, ${(-9 * now.y).toFixed(2)}px, 0)`;
-      key.style.transform = move;
-      fill.style.transform = move;
+      light(key, 1 - 0.62 * Math.max(0, now.x), move);
+      light(fill, 0.85 + (now.x > 0 ? 0.15 : 0.65) * now.x, move);
       const settled = Math.abs(goal.x - now.x) + Math.abs(goal.y - now.y) < 0.002;
       frame = settled ? 0 : requestAnimationFrame(draw);
     };

@@ -122,3 +122,35 @@ test("every page lets images, fonts and styles load only from Corpfolio", async 
     expect(policy).not.toContain(",");
   }
 });
+
+test("the sculpture moves as the page is scrolled and comes back to its still picture", async ({ page }) => {
+  const steps = page.waitForResponse((r) => /\/art\/stack-dark-move-\d+\.bin$/.test(r.url()));
+  await page.goto("/demo/monument");
+  expect((await steps).ok()).toBe(true);
+  const art = page.locator("[data-part='stage'] > .site-art");
+  await expect(art).not.toHaveAttribute("data-moving");
+  await page.evaluate(() => window.scrollTo({ top: window.innerHeight * 0.4, behavior: "instant" }));
+  await expect(art).toHaveAttribute("data-moving");
+  // Both lamps are drawn, not left blank.
+  const lit = () =>
+    art.evaluate((el) =>
+      [...el.querySelectorAll("canvas")].map((canvas) => {
+        const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+        return data.some((value, i) => i % 4 === 0 && value > 100);
+      }),
+    );
+  await expect.poll(lit).toEqual([true, true]);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await expect(art).not.toHaveAttribute("data-moving");
+});
+
+test("a reader who asks for less motion never downloads the movement", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => asked.push(r.url()));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/demo/monument", { waitUntil: "networkidle" });
+  await page.evaluate(() => window.scrollTo({ top: window.innerHeight * 0.4, behavior: "instant" }));
+  await page.waitForTimeout(500);
+  expect(asked.filter((url) => url.includes("-move-"))).toEqual([]);
+  await expect(page.locator("[data-part='stage'] canvas")).toHaveCount(0);
+});

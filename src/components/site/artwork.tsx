@@ -8,6 +8,8 @@ export type Tone = "dark" | "pale";
 const LAMPS = ["key", "fill"] as const;
 /** Sculptures wider than their picture. Their sides fade out instead of ending in a line. */
 const WIDER: readonly ArtworkKey[] = ["fins", "field"];
+/** Sculptures with a movement to play as the page is scrolled (scripts/art/move.mjs). The rest only drift. */
+export const MOVING: readonly ArtworkKey[] = ["stack"];
 const picture = (art: ArtworkKey, tone: Tone, lamp: string, width: 800 | 1600) =>
   `/art/${art}-${tone}-${lamp}-${width}.webp`;
 
@@ -22,12 +24,15 @@ export function Artwork({
   art,
   tone,
   eager = false,
+  moves = false,
   sizes,
   className,
 }: {
   art: ArtworkKey;
   tone: Tone;
   eager?: boolean;
+  /** Whether StageMoves plays its movement here. */
+  moves?: boolean;
   sizes: string;
   className?: string;
 }) {
@@ -35,6 +40,7 @@ export function Artwork({
     <div
       data-part="art"
       data-tone={tone}
+      data-moves={moves ? "" : undefined}
       data-fades={WIDER.includes(art) ? "" : undefined}
       aria-hidden
       className={cn("site-art", className)}

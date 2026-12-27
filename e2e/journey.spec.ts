@@ -657,6 +657,7 @@ test("the owner picks a look and a section design in the library, and later edit
   page,
   request,
 }) => {
+  test.slow(); // the library loads many whole sites
   const site = async () => (await request.get(`/${username}?css=off`)).text();
   const tag = async (part: string) => new RegExp(`<\\w+ [^>]*data-section="${part}"[^>]*>`).exec(await site())![0];
   const theme = async () => /data-theme="[^"]*" style="[^"]*"/.exec(await site())![0];
