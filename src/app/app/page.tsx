@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { displayHost } from "@/lib/config";
+import { importReader } from "@/lib/import";
 import { isSetupComplete } from "@/lib/profile/progress";
 import { store } from "@/lib/store";
 import { Onboarding } from "./onboarding";
@@ -24,7 +25,7 @@ export default function AppHome() {
 async function Route() {
   const user = await requireUser();
   const profile = await store.getProfileByUser(user.id);
-  if (!profile) return <Onboarding host={displayHost()} />;
+  if (!profile) return <Onboarding host={displayHost()} canImport={importReader() !== null} />;
   if (profile.data.setupStep !== "done") redirect("/app/setup");
   redirect(isSetupComplete(profile.data, profile.published) ? "/app/links" : "/app/profile");
 }

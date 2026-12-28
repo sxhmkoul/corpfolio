@@ -20,7 +20,7 @@ const STATUS_CHOICES: { value: Status; label: string; hint: string }[] = [
   { value: "not_looking", label: "Neither right now", hint: "A page to keep up to date for later." },
 ];
 
-export function Onboarding({ host }: { host: string }) {
+export function Onboarding({ host, canImport }: { host: string; canImport: boolean }) {
   const [state, action, pending] = useActionState(claimUsername, null);
   // Until they type over them, the name is the one from the landing page and the link is made from the name.
   const claim = useClaim();
@@ -60,7 +60,7 @@ export function Onboarding({ host }: { host: string }) {
 
   return (
     <main className="mx-auto max-w-xl px-5 py-12 sm:py-16">
-      <SetupSteps current={1} />
+      <SetupSteps current="link" canImport={canImport} />
       <h1 className="mt-6 text-display font-extrabold">Choose your link</h1>
       <p className="mt-3 text-lead text-slate">
         This is the address you&apos;ll send to recruiters and clients. You can change it later, and you can always

@@ -19,7 +19,7 @@ npm run dev
 
 Open http://localhost:3000. With no Supabase keys, the app runs in **local mode**: one built-in account, data saved to `.data/db.json` (or `$CORPFOLIO_DATA_DIR/db.json`). A production build refuses to start in local mode unless `CORPFOLIO_LOCAL_MODE=1` is set, so a deploy with missing keys fails loudly instead of writing to disk.
 
-New profiles start **unpublished**. Sign in, choose your link, import a PDF (or skip), add your work (or skip), then press Publish in the editor (`/app/profile`).
+New profiles start **unpublished**. Sign in, choose your link, import a PDF (or skip; the step shows only when an import key is set), add your work (or skip), then press Publish in the editor (`/app/profile`).
 
 ### Outside services
 

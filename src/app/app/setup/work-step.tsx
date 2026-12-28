@@ -2,8 +2,9 @@
 
 import { LoaderCircleIcon, PlusIcon, XIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { clearClaim } from "@/lib/client/claim";
 import { TextArea, TextField } from "../editor/fields";
 import { KindPicker } from "../editor/kind-picker";
 import { saveSetupWork, type SetupWork } from "../actions";
@@ -33,14 +34,17 @@ const blank = (): Item => ({
   outcome: "",
 });
 
-/** Step three: two or three pieces of work become the first thing on the site. Skip is always there. */
-export function WorkStep() {
+/** The work step: two or three pieces of work become the first thing on the site. Skip is always there. */
+export function WorkStep({ canImport }: { canImport: boolean }) {
   const router = useRouter();
   const [items, setItems] = useState<Item[]>([blank()]);
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState<string[] | null>(null);
   const [saving, start] = useTransition();
   const [skipping, startSkip] = useTransition();
+
+  // The link is chosen, so the name kept from the landing page has done its job.
+  useEffect(clearClaim, []);
 
   const update = (key: string, patch: Partial<Item>) =>
     setItems((list) => list.map((i) => (i.key === key ? { ...i, ...patch } : i)));
@@ -57,7 +61,7 @@ export function WorkStep() {
   if (notes) {
     return (
       <main className="mx-auto max-w-xl px-5 py-12 sm:py-16">
-        <SetupSteps current={3} />
+        <SetupSteps current="work" canImport={canImport} />
         <h1 className="mt-6 text-display font-extrabold">Your work is added</h1>
         <p className="mt-3 text-lead text-slate">Some links couldn&apos;t be captured. Their projects are kept:</p>
         <ul className="mt-6 flex flex-col gap-2 text-small">
@@ -77,7 +81,7 @@ export function WorkStep() {
   const filled = items.some((i) => (i.kind === "writeup" ? i.title.trim() : i.link.trim()));
   return (
     <main className="mx-auto max-w-2xl px-5 py-12 sm:py-16">
-      <SetupSteps current={3} />
+      <SetupSteps current="work" canImport={canImport} />
       <h1 className="mt-6 text-display font-extrabold">Show your work</h1>
       <p className="mt-3 text-lead text-slate">
         Add two or three things you made. They become the first thing people see on your site, before your experience.

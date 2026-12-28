@@ -9,7 +9,10 @@ import { WorkStep } from "./work-step";
 
 export const metadata = { title: "Set up your site · Corpfolio" };
 
-/** Setup after the address: import a PDF, then add work. Each visit resumes at the unfinished step. */
+/**
+ * Setup after the address: import a PDF, then add work. Each visit resumes at the unfinished step. While no
+ * service can read a PDF, the import step is passed over and work comes straight after the address.
+ */
 export default function SetupPage() {
   return (
     <Suspense fallback={<PageSkeleton />}>
@@ -22,10 +25,9 @@ async function Step() {
   const user = await requireUser();
   const profile = await store.getProfileByUser(user.id);
   if (!profile) redirect("/app");
-  if (profile.data.setupStep === "import") {
-    const reader = importReader();
-    return <ImportStep reader={reader && READERS[reader]} />;
-  }
-  if (profile.data.setupStep === "work") return <WorkStep />;
-  redirect("/app/profile");
+  const { setupStep } = profile.data;
+  if (setupStep === "done") redirect("/app/profile");
+  const reader = importReader();
+  if (setupStep === "import" && reader) return <ImportStep reader={READERS[reader]} />;
+  return <WorkStep canImport={reader !== null} />;
 }
